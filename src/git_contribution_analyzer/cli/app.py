@@ -12,6 +12,7 @@ from git_contribution_analyzer.adapters.llm.registry import (
     build_provider,
 )
 from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
+from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.adapters.workspace.config import load_config
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.ranking_config import load_ranking_config
@@ -31,6 +32,7 @@ from git_contribution_analyzer.application.use_cases.compare_assessment_runs imp
     compare_assessment_runs,
 )
 from git_contribution_analyzer.application.use_cases.export_report import export_report
+from git_contribution_analyzer.application.use_cases.generate_recap import generate_recap
 from git_contribution_analyzer.application.use_cases.generate_report import generate_report
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
 from git_contribution_analyzer.application.use_cases.get_run import get_run
@@ -915,6 +917,78 @@ def structural_prune_command(
         f"Deleted structural baselines: {data['deletedBaselines']} "
         f"(remaining: {data['remainingBaselines']})"
     )
+
+
+@app.command("recap")
+def recap_command(
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option("--person", help="Person selector (ID, email, or name)."),
+    ] = None,
+    window: Annotated[
+        str | None,
+        typer.Option(
+            "--window",
+            help="Shorthand window: today|yesterday|1d|day|7d|14d|30d|week|month|quarter.",
+        ),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    branch: Annotated[str | None, typer.Option("--branch", help="Optional branch filter.")] = None,
+    language: Annotated[
+        str,
+        typer.Option("--language", help="Markdown language: zh-CN|en-US."),
+    ] = "zh-CN",
+    report_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: markdown|json."),
+    ] = "markdown",
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered recap."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Generate a deterministic daily/weekly/monthly/quarterly recap for one repository."""
+    try:
+        if not person:
+            raise ConfigurationError("--person is required")
+        since_dt, until_dt = parse_boundaries(since, until)
+        data = generate_recap(
+            path,
+            person_selector=person,
+            window=window,
+            since=since_dt,
+            until=until_dt,
+            branch=branch,
+        )
+        fmt = report_format.lower()
+        if fmt == "json":
+            rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_recap_markdown(data["report"], language=language)
+        else:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered, encoding="utf-8", newline="\n")
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+
+    if json_output:
+        emit_json(CommandEnvelope(command="recap", data=data))
+        return
+    if output is not None:
+        totals = data["report"]["totals"]
+        emit_human(
+            f"Recap ({data['report']['window']['label']}) written to {output}: "
+            f"{totals['commits']} commits, {totals['completedItems']} completed, "
+            f"{totals['pendingItems']} pending."
+        )
+        return
+    typer.echo(rendered, nl=False)
 
 
 @app.command("uninit")

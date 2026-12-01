@@ -11,9 +11,13 @@ from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_resume_markdown,
     render_portfolio_summary_markdown,
 )
+from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.application.dto.results import CommandEnvelope
 from git_contribution_analyzer.application.services.time_boundaries import parse_boundaries
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
+from git_contribution_analyzer.application.use_cases.generate_portfolio_recap import (
+    generate_portfolio_recap,
+)
 from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
     generate_portfolio_resume,
 )
@@ -342,6 +346,81 @@ def portfolio_resume_command(
         f"Portfolio resume {result['status']} (run {result['runId']}): "
         f"{len(groups)} groups, {bullet_count} evidence-backed bullets."
     )
+
+
+@portfolio_app.command("recap")
+def portfolio_recap_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option("--person", help="Canonical person name, email, or alias selector."),
+    ] = None,
+    window: Annotated[
+        str | None,
+        typer.Option(
+            "--window",
+            help="Shorthand window: today|yesterday|1d|day|7d|14d|30d|week|month|quarter.",
+        ),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    refresh: Annotated[
+        bool,
+        typer.Option("--refresh", help="Sync member repositories before generating recap."),
+    ] = False,
+    language: Annotated[
+        str,
+        typer.Option("--language", help="Markdown language: zh-CN|en-US."),
+    ] = "zh-CN",
+    report_format: Annotated[
+        str,
+        typer.Option("--format", help="Output format: markdown|json."),
+    ] = "markdown",
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered portfolio recap."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Generate a deterministic daily/weekly/monthly/quarterly recap across portfolio repos."""
+    try:
+        if not person:
+            raise ConfigurationError("--person is required")
+        since_dt, until_dt = parse_boundaries(since, until)
+        result = generate_portfolio_recap(
+            path,
+            person_selector=person,
+            window=window,
+            since=since_dt,
+            until=until_dt,
+            refresh=refresh,
+        )
+        fmt = report_format.lower()
+        if fmt == "json":
+            rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_recap_markdown(result["report"], language=language)
+        else:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered, encoding="utf-8", newline="\n")
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio recap", result))
+        return
+    if output is not None:
+        totals = result["report"]["totals"]
+        emit_human(
+            f"Portfolio recap {result['status']} (run {result['runId']}) written to {output}: "
+            f"{totals['commits']} commits, {totals['completedItems']} completed, "
+            f"{totals['pendingItems']} pending."
+        )
+        return
+    typer.echo(rendered, nl=False)
 
 
 @portfolio_app.command("verify")
