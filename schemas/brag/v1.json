@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git-contribution-analyzer.local/schemas/brag/v1.json",
+  "title": "GCA Brag Document Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "ruleVersion",
+    "reportType",
+    "generatedAt",
+    "period",
+    "scope",
+    "person",
+    "summary",
+    "verifiedOutcomes",
+    "deliveredSections",
+    "disclaimers",
+    "warnings"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "ruleVersion": { "const": "brag-rules-v1" },
+    "reportType": {
+      "type": "string",
+      "enum": ["BRAG_DOCUMENT", "PORTFOLIO_BRAG_DOCUMENT"]
+    },
+    "generatedAt": { "type": "string", "minLength": 1 },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "since", "until"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "since": { "type": "string", "minLength": 1 },
+        "until": { "type": "string", "minLength": 1 }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "name", "repositories", "matchedRepositories"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["REPOSITORY", "PORTFOLIO"] },
+        "name": { "type": "string", "minLength": 1 },
+        "repositories": { "type": "integer", "minimum": 1 },
+        "matchedRepositories": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commits",
+        "deliveredCommits",
+        "completedItems",
+        "highDifficultyItems",
+        "verifiedOutcomes",
+        "linkedOutcomes"
+      ],
+      "properties": {
+        "commits": { "type": "integer", "minimum": 0 },
+        "deliveredCommits": { "type": "integer", "minimum": 0 },
+        "completedItems": { "type": "integer", "minimum": 0 },
+        "highDifficultyItems": { "type": "integer", "minimum": 0 },
+        "verifiedOutcomes": { "type": "integer", "minimum": 0 },
+        "linkedOutcomes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "verifiedOutcomes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text",
+          "source",
+          "verifiedBy",
+          "verifiedAt",
+          "kind",
+          "evidenceIds",
+          "tags",
+          "linked"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 },
+          "source": { "type": "string", "minLength": 1 },
+          "verifiedBy": { "type": "string", "minLength": 1 },
+          "verifiedAt": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "minLength": 1 },
+          "evidenceIds": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "linked": { "type": "boolean" }
+        }
+      }
+    },
+    "deliveredSections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["group", "items"],
+        "properties": {
+          "group": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "repoKey",
+                "itemId",
+                "title",
+                "commits",
+                "evidenceIds",
+                "outcomeIds"
+              ],
+              "properties": {
+                "repoKey": { "type": "string", "minLength": 1 },
+                "itemId": { "type": "string", "minLength": 1 },
+                "title": { "type": "string", "minLength": 1 },
+                "commits": { "type": "integer", "minimum": 1 },
+                "difficulty": { "type": ["string", "null"] },
+                "size": { "type": ["string", "null"] },
+                "evidenceIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string", "minLength": 1 }
+                },
+                "outcomeIds": {
+                  "type": "array",
+                  "items": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "disclaimers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

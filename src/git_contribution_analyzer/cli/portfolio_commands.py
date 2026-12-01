@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 import json
+import re
+import webbrowser
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
 from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
+from git_contribution_analyzer.adapters.outcomes.yaml_store import (
+    default_outcomes_path,
+    load_outcomes_if_exists,
+)
+from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_resume_markdown,
@@ -16,6 +23,7 @@ from git_contribution_analyzer.adapters.reporting.recap_markdown import render_r
 from git_contribution_analyzer.application.dto.results import CommandEnvelope
 from git_contribution_analyzer.application.services.time_boundaries import parse_boundaries
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
+from git_contribution_analyzer.application.use_cases.generate_brag import generate_portfolio_brag
 from git_contribution_analyzer.application.use_cases.generate_portfolio_recap import (
     generate_portfolio_recap,
 )
@@ -289,6 +297,13 @@ def portfolio_resume_command(
         Path | None,
         typer.Option("--outcomes", help="Optional verified outcomes YAML file."),
     ] = None,
+    no_default_outcomes: Annotated[
+        bool,
+        typer.Option(
+            "--no-default-outcomes",
+            help="Skip auto-loading .gca-portfolio/outcomes.yml when --outcomes is omitted.",
+        ),
+    ] = False,
     since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
     until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
     refresh: Annotated[
@@ -319,7 +334,12 @@ def portfolio_resume_command(
             raise ConfigurationError("--person is required")
         since_dt, until_dt = parse_boundaries(since, until)
         filters = AnalysisFilters(since=since_dt, until=until_dt)
-        outcomes = load_verified_outcomes(outcomes_file) if outcomes_file is not None else ()
+        if outcomes_file is not None:
+            outcomes = load_verified_outcomes(outcomes_file)
+        elif not no_default_outcomes:
+            outcomes = load_outcomes_if_exists(default_outcomes_path(path))
+        else:
+            outcomes = ()
         result = generate_portfolio_resume(
             path,
             person_selector=person,
@@ -359,13 +379,28 @@ def portfolio_resume_command(
     )
 
 
+def _slug_filename(label: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", label.strip()).strip("-")
+    return cleaned or "report"
+
+
 @portfolio_app.command("recap")
 def portfolio_recap_command(
     path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
     person: Annotated[
         str | None,
-        typer.Option("--person", help="Canonical person name, email, or alias selector."),
+        typer.Option(
+            "--person",
+            help="Canonical person name, email, or alias selector. Auto-inferred when unique.",
+        ),
     ] = None,
+    me: Annotated[
+        bool,
+        typer.Option(
+            "--me",
+            help="Explicitly infer target identity from portfolio manifest or local git config.",
+        ),
+    ] = False,
     window: Annotated[
         str | None,
         typer.Option(
@@ -381,43 +416,62 @@ def portfolio_recap_command(
     ] = False,
     language: Annotated[
         str,
-        typer.Option("--language", help="Markdown language: zh-CN|en-US."),
+        typer.Option("--language", help="Markdown/HTML language: zh-CN|en-US."),
     ] = "zh-CN",
     report_format: Annotated[
-        str,
+        str | None,
         typer.Option("--format", help="Output format: markdown|json|html."),
-    ] = "markdown",
+    ] = None,
     output: Annotated[
         Path | None,
         typer.Option("--output", help="Optional path to write rendered portfolio recap."),
     ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option(
+            "--open",
+            help="Render self-contained HTML and open it in the default browser.",
+        ),
+    ] = False,
     json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
 ) -> None:
     """Generate a deterministic daily/weekly/monthly/quarterly recap across portfolio repos."""
     try:
-        if not person:
-            raise ConfigurationError("--person is required")
+        if me and person:
+            raise ConfigurationError("Pass either --person or --me, not both")
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt != "html":
+            raise ConfigurationError("--open is only supported with --format html")
         since_dt, until_dt = parse_boundaries(since, until)
         result = generate_portfolio_recap(
             path,
-            person_selector=person,
+            person_selector=None if me else person,
             window=window,
             since=since_dt,
             until=until_dt,
             refresh=refresh,
         )
-        fmt = report_format.lower()
         if fmt == "json":
             rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
             rendered = render_recap_markdown(result["report"], language=language)
-        elif fmt == "html":
-            rendered = render_html_report(result["report"], language=language)
         else:
-            raise ConfigurationError(f"Unsupported format: {report_format}")
-        if output is not None:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(rendered, encoding="utf-8", newline="\n")
+            rendered = render_html_report(result["report"], language=language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            reports_dir = path.expanduser().resolve() / ".gca-portfolio" / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(result["report"]["window"]["label"]))
+            resolved_output = reports_dir / f"portfolio-recap-{label_slug}.html"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
     except (GcaError, ValueError) as exc:
         _exit_for_portfolio_error(exc)
         return
@@ -425,12 +479,114 @@ def portfolio_recap_command(
     if json_output:
         emit_json(_envelope("portfolio recap", result))
         return
-    if output is not None:
+    if resolved_output is not None:
         totals = result["report"]["totals"]
         emit_human(
-            f"Portfolio recap {result['status']} (run {result['runId']}) written to {output}: "
+            f"Portfolio recap {result['status']} (run {result['runId']}) "
+            f"written to {resolved_output}: "
             f"{totals['commits']} commits, {totals['completedItems']} completed, "
             f"{totals['pendingItems']} pending."
+        )
+        return
+    typer.echo(rendered, nl=False)
+
+
+@portfolio_app.command("brag")
+def portfolio_brag_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option("--person", help="Canonical person selector (auto-inferred when unique)."),
+    ] = None,
+    me: Annotated[
+        bool,
+        typer.Option("--me", help="Explicitly infer identity from portfolio or local git config."),
+    ] = False,
+    year: Annotated[int | None, typer.Option("--year", help="Calendar year (e.g. 2026).")] = None,
+    quarter: Annotated[
+        str | None,
+        typer.Option("--quarter", help="Calendar quarter (e.g. 2026-Q3)."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    outcomes_file: Annotated[
+        Path | None,
+        typer.Option("--outcomes", help="Optional outcomes YAML file."),
+    ] = None,
+    refresh: Annotated[
+        bool,
+        typer.Option("--refresh", help="Sync member repositories before generating brag doc."),
+    ] = False,
+    language: Annotated[
+        str,
+        typer.Option("--language", help="Output language: zh-CN|en-US."),
+    ] = "zh-CN",
+    report_format: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: markdown|json|html."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered portfolio brag document."),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Render self-contained HTML and open it in the browser."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Generate a cross-repository annual/quarterly Brag Document with verified outcomes."""
+    try:
+        if me and person:
+            raise ConfigurationError("Pass either --person or --me, not both")
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt != "html":
+            raise ConfigurationError("--open is only supported with --format html")
+        since_dt, until_dt = parse_boundaries(since, until)
+        result = generate_portfolio_brag(
+            path,
+            person_selector=None if me else person,
+            year=year,
+            quarter=quarter,
+            since=since_dt,
+            until=until_dt,
+            outcomes_file=outcomes_file,
+            refresh=refresh,
+        )
+        if fmt == "json":
+            rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_brag_markdown(result["report"], language=language)
+        else:
+            rendered = render_html_report(result["report"], language=language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            reports_dir = path.expanduser().resolve() / ".gca-portfolio" / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(result["report"]["period"]["label"]))
+            resolved_output = reports_dir / f"portfolio-brag-{label_slug}.html"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio brag", result))
+        return
+    if resolved_output is not None:
+        summary = result["report"]["summary"]
+        emit_human(
+            f"Portfolio brag {result['status']} (run {result['runId']}) written to "
+            f"{resolved_output}: {summary['completedItems']} completed items, "
+            f"{summary['verifiedOutcomes']} outcomes."
         )
         return
     typer.echo(rendered, nl=False)

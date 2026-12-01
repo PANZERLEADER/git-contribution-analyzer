@@ -19,6 +19,8 @@ class _Outcome(BaseModel):
     verified_by: str = Field(alias="verifiedBy", min_length=1)
     verified_at: date = Field(alias="verifiedAt")
     kind: str = "OUTCOME"
+    evidence_ids: list[str] = Field(default_factory=list, alias="evidenceIds")
+    tags: list[str] = Field(default_factory=list)
 
 
 class _OutcomeFile(BaseModel):
@@ -44,6 +46,10 @@ def load_verified_outcomes(path: Path) -> tuple[VerifiedOutcome, ...]:
             verified_by=entry.verified_by,
             verified_at=entry.verified_at,
             kind=entry.kind.upper(),
+            evidence_ids=tuple(
+                item.strip() for item in entry.evidence_ids if item and item.strip()
+            ),
+            tags=tuple(tag.strip() for tag in entry.tags if tag and tag.strip()),
         )
         for entry in parsed.outcomes
     )

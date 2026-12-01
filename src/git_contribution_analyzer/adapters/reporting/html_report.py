@@ -1132,6 +1132,197 @@ def _build_single_repo_body(
     return title, subtitle, pills, body
 
 
+def _build_brag_body(
+    report: dict[str, Any],
+    *,
+    is_zh: bool,
+    evidence_index: dict[str, Any],
+) -> tuple[str, str, list[str], str]:
+    person_name = str((report.get("person") or {}).get("name") or "Unknown")
+    scope = report.get("scope") or {}
+    scope_name = str(scope.get("name") or "")
+    period = report.get("period") or {}
+    period_label = str(period.get("label") or "")
+    summary = report.get("summary") or {}
+
+    title = (
+        f"工程成果簿 (Brag Document) · {person_name}"
+        if is_zh
+        else f"Engineering Brag Document · {person_name}"
+    )
+    subtitle = (
+        f"{scope_name} · 周期 {period_label} ({period.get('since', '')[:10]} ~ "
+        f"{period.get('until', '')[:10]})"
+        if is_zh
+        else f"{scope_name} · Period {period_label} ({period.get('since', '')[:10]} to "
+        f"{period.get('until', '')[:10]})"
+    )
+    pills = [
+        f"Scope: {scope.get('mode', 'REPOSITORY')}",
+        f"Repos: {scope.get('matchedRepositories', 0)}/{scope.get('repositories', 1)}",
+        f"Rules: {report.get('ruleVersion', 'brag-rules-v1')}",
+    ]
+
+    cards = [
+        _KpiCard(
+            "总提交" if is_zh else "Total Commits",
+            str(summary.get("commits", 0)),
+            f"已交付 {summary.get('deliveredCommits', 0)}"
+            if is_zh
+            else f"Delivered {summary.get('deliveredCommits', 0)}",
+        ),
+        _KpiCard(
+            "完成工作项" if is_zh else "Completed Items",
+            str(summary.get("completedItems", 0)),
+            f"高复杂度/高风险 {summary.get('highDifficultyItems', 0)}"
+            if is_zh
+            else f"Complex/High-Risk {summary.get('highDifficultyItems', 0)}",
+            tone="good",
+        ),
+        _KpiCard(
+            "已核验成果" if is_zh else "Verified Outcomes",
+            str(summary.get("verifiedOutcomes", 0)),
+            f"已绑定证据 {summary.get('linkedOutcomes', 0)}"
+            if is_zh
+            else f"Linked to EV {summary.get('linkedOutcomes', 0)}",
+            tone="good" if int(summary.get("verifiedOutcomes", 0)) > 0 else "warn",
+        ),
+    ]
+
+    outcomes = report.get("verifiedOutcomes") or []
+    outcome_cards: list[str] = []
+    for out in outcomes:
+        out_id = str(out.get("id") or "")
+        ev_ids = [str(ev) for ev in out.get("evidenceIds", [])]
+        for ev in ev_ids:
+            evidence_index.setdefault(
+                ev,
+                {
+                    "evidenceId": ev,
+                    "outcomeId": out_id,
+                    "outcomeText": out.get("text"),
+                    "source": out.get("source"),
+                    "verifiedBy": out.get("verifiedBy"),
+                    "verifiedAt": out.get("verifiedAt"),
+                },
+            )
+        tags_html = "".join(f'<span class="tag">#{_esc(t)}</span> ' for t in out.get("tags", []))
+        outcome_cards.append(
+            '<li class="item-card">'
+            '<div class="item-head">'
+            f'<span class="item-title">[{_esc(out_id)}] {_esc(out.get("text", ""))}</span>'
+            f'<div><span class="tag tag-good">{_esc(out.get("kind", "OUTCOME"))}</span> '
+            f"{tags_html}</div>"
+            "</div>"
+            f'<p class="subtitle">Source: {_esc(out.get("source", ""))} · '
+            f'Verified by {_esc(out.get("verifiedBy", ""))} ({_esc(out.get("verifiedAt", ""))})</p>'
+            f"{_render_ev_badges(ev_ids) if ev_ids else ''}"
+            "</li>"
+        )
+
+    outcomes_html = (
+        f'<ul class="item-list">{chr(10).join(outcome_cards)}</ul>'
+        if outcome_cards
+        else (
+            '<p class="subtitle">暂无已核验成果, 可使用 <code>gca outcome add</code> 补充.</p>'
+            if is_zh
+            else (
+                '<p class="subtitle">No verified outcomes yet. '
+                "Use <code>gca outcome add</code>.</p>"
+            )
+        )
+    )
+
+    sections = report.get("deliveredSections") or []
+    groups = [str(sec.get("group") or "") for sec in sections]
+    group_bars: list[_BarItem] = []
+    delivered_cards: list[str] = []
+    for sec in sections:
+        grp = str(sec.get("group") or "default")
+        sec_items = sec.get("items") or []
+        group_bars.append(
+            _BarItem(
+                label=grp,
+                value=len(sec_items),
+                detail=f"{len(sec_items)} items",
+            )
+        )
+        for item in sec_items:
+            ev_ids = [str(ev) for ev in item.get("evidenceIds", [])]
+            for ev in ev_ids:
+                evidence_index[ev] = {
+                    "evidenceId": ev,
+                    "repoKey": item.get("repoKey"),
+                    "group": grp,
+                    "itemId": item.get("itemId"),
+                    "title": item.get("title"),
+                    "commits": item.get("commits"),
+                    "difficulty": item.get("difficulty"),
+                    "size": item.get("size"),
+                    "outcomeIds": item.get("outcomeIds", []),
+                }
+            out_badges = "".join(
+                f'<span class="tag tag-good">{_esc(oid)}</span> '
+                for oid in item.get("outcomeIds", [])
+            )
+            diff = str(item.get("difficulty") or "")
+            diff_badge = f'<span class="tag">{_esc(diff)}</span> ' if diff else ""
+            search_blob = (
+                f"{item.get('repoKey', '')} {grp} {item.get('title', '')} "
+                f"{' '.join(ev_ids)} {' '.join(item.get('outcomeIds', []))}"
+            )
+            delivered_cards.append(
+                f'<li class="item-card" data-filterable="1" data-group="{_esc(grp)}" '
+                f'data-search="{_esc(search_blob)}">'
+                '<div class="item-head">'
+                f'<span class="item-title">{_esc(item.get("title", ""))}</span>'
+                f'<div>{out_badges}{diff_badge}'
+                f'<span class="tag">{_esc(item.get("repoKey", ""))}</span> '
+                f'<span class="tag">{item.get("commits", 1)} commits</span></div>'
+                "</div>"
+                f"{_render_ev_badges(ev_ids)}"
+                "</li>"
+            )
+
+    delivered_html = (
+        f'<ul class="item-list">{chr(10).join(delivered_cards)}</ul>'
+        if delivered_cards
+        else (
+            '<p class="subtitle">本周期暂无已合入默认分支的工作项。</p>'
+            if is_zh
+            else '<p class="subtitle">No delivered work items in this period.</p>'
+        )
+    )
+
+    disclaimers = "".join(
+        f"<li>{_esc(d)}</li>" for d in report.get("disclaimers", [])
+    )
+    body = "\n".join(
+        [
+            _render_kpi_grid(cards),
+            _render_svg_bar_chart(
+                "按领域分布的已交付工作项" if is_zh else "Delivered Items by Area",
+                group_bars,
+                primary_label="Items" if not is_zh else "工作项",
+            ),
+            '<section class="section">'
+            f'<h2>{"已核验成果 (Verified Outcomes)" if is_zh else "Verified Outcomes"}</h2>'
+            f"{outcomes_html}"
+            "</section>",
+            '<section class="section">'
+            f'<h2>{"已交付核心工作项" if is_zh else "Delivered Highlights"}</h2>'
+            f"{_render_filter_bar(groups, is_zh=is_zh)}"
+            f"{delivered_html}"
+            "</section>",
+            '<section class="section">'
+            f'<h2>{"口径与防幻觉声明" if is_zh else "Boundaries & Disclaimers"}</h2>'
+            f'<ul class="footer-limits">{disclaimers}</ul>'
+            "</section>",
+        ]
+    )
+    return title, subtitle, pills, body
+
+
 def render_html_report(
     report: dict[str, Any],
     *,
@@ -1152,6 +1343,12 @@ def render_html_report(
         )
     elif report_type in {"RECAP", "PORTFOLIO_RECAP"}:
         title, subtitle, pills, body = _build_recap_body(
+            report,
+            is_zh=is_zh,
+            evidence_index=evidence_index,
+        )
+    elif report_type in {"BRAG_DOCUMENT", "PORTFOLIO_BRAG_DOCUMENT"}:
+        title, subtitle, pills, body = _build_brag_body(
             report,
             is_zh=is_zh,
             evidence_index=evidence_index,

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import re
+import webbrowser
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 
@@ -17,6 +20,11 @@ from git_contribution_analyzer.adapters.mcp.installer import (
 )
 from git_contribution_analyzer.adapters.mcp.server import run_stdio_server
 from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
+from git_contribution_analyzer.adapters.outcomes.yaml_store import (
+    default_outcomes_path,
+    load_outcomes_if_exists,
+)
+from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.adapters.workspace.config import load_config
@@ -38,6 +46,7 @@ from git_contribution_analyzer.application.use_cases.compare_assessment_runs imp
     compare_assessment_runs,
 )
 from git_contribution_analyzer.application.use_cases.export_report import export_report
+from git_contribution_analyzer.application.use_cases.generate_brag import generate_brag
 from git_contribution_analyzer.application.use_cases.generate_recap import generate_recap
 from git_contribution_analyzer.application.use_cases.generate_report import generate_report
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
@@ -55,6 +64,11 @@ from git_contribution_analyzer.application.use_cases.manage_identity_merges impo
     merge_identities,
     preview_identity_merge,
     unmerge_identities,
+)
+from git_contribution_analyzer.application.use_cases.manage_outcomes import (
+    add_outcome,
+    list_outcomes,
+    remove_outcome,
 )
 from git_contribution_analyzer.application.use_cases.manage_structural_baselines import (
     default_structural_cutoff,
@@ -92,10 +106,15 @@ identities_app = typer.Typer(help="Inspect and confirm Git author identities.")
 runs_app = typer.Typer(help="Inspect persisted deterministic analysis runs.")
 providers_app = typer.Typer(help="Inspect and test pluggable LLM providers.")
 structural_app = typer.Typer(help="Build and inspect historical structural baselines.")
+outcome_app = typer.Typer(
+    help="Manage verified business and engineering outcomes (Brag Document ledger).",
+    no_args_is_help=True,
+)
 app.add_typer(identities_app, name="identities")
 app.add_typer(runs_app, name="runs")
 app.add_typer(providers_app, name="providers")
 app.add_typer(structural_app, name="structural")
+app.add_typer(outcome_app, name="outcome")
 app.add_typer(portfolio_app, name="portfolio")
 BOUNDARY_HELP = "Inclusive ISO date/time; values without an offset use the system time zone."
 
@@ -445,6 +464,13 @@ def resume_command(
         Path | None,
         typer.Option("--verified-outcomes", exists=True, dir_okay=False),
     ] = None,
+    no_default_outcomes: Annotated[
+        bool,
+        typer.Option(
+            "--no-default-outcomes",
+            help="Skip auto-loading .gca/outcomes.yml when --verified-outcomes is omitted.",
+        ),
+    ] = False,
     no_llm: Annotated[bool, typer.Option("--no-llm", help="Use conservative templates.")] = False,
     json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
 ) -> None:
@@ -455,9 +481,12 @@ def resume_command(
         repository = discover_repository(path)
         config = load_config(WorkspaceLayout.for_repository(repository.root).config)
         provider = build_provider(config.llm) if config.llm.enabled and not no_llm else None
-        outcomes = (
-            load_verified_outcomes(verified_outcomes) if verified_outcomes is not None else ()
-        )
+        if verified_outcomes is not None:
+            outcomes = load_verified_outcomes(verified_outcomes)
+        elif not no_default_outcomes:
+            outcomes = load_outcomes_if_exists(default_outcomes_path(repository.root))
+        else:
+            outcomes = ()
         parsed_since, parsed_until = _parse_boundaries(since, until)
         report = generate_resume(
             path,
@@ -925,13 +954,28 @@ def structural_prune_command(
     )
 
 
+def _slug_filename(label: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", label.strip()).strip("-")
+    return cleaned or "report"
+
+
 @app.command("recap")
 def recap_command(
     path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
     person: Annotated[
         str | None,
-        typer.Option("--person", help="Person selector (ID, email, or name)."),
+        typer.Option(
+            "--person",
+            help="Person selector (ID, email, or name). Defaults to local git user.email.",
+        ),
     ] = None,
+    me: Annotated[
+        bool,
+        typer.Option(
+            "--me",
+            help="Explicitly resolve identity from local git config user.email/user.name.",
+        ),
+    ] = False,
     window: Annotated[
         str | None,
         typer.Option(
@@ -942,45 +986,73 @@ def recap_command(
     since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
     until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
     branch: Annotated[str | None, typer.Option("--branch", help="Optional branch filter.")] = None,
+    auto_sync: Annotated[
+        bool,
+        typer.Option(
+            "--auto-sync/--no-auto-sync",
+            help="Automatically initialize or incrementally sync the local .gca index.",
+        ),
+    ] = True,
     language: Annotated[
         str,
-        typer.Option("--language", help="Markdown language: zh-CN|en-US."),
+        typer.Option("--language", help="Markdown/HTML language: zh-CN|en-US."),
     ] = "zh-CN",
     report_format: Annotated[
-        str,
+        str | None,
         typer.Option("--format", help="Output format: markdown|json|html."),
-    ] = "markdown",
+    ] = None,
     output: Annotated[
         Path | None,
         typer.Option("--output", help="Optional path to write rendered recap."),
     ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option(
+            "--open",
+            help="Render self-contained HTML and open it in the default browser.",
+        ),
+    ] = False,
     json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
 ) -> None:
     """Generate a deterministic daily/weekly/monthly/quarterly recap for one repository."""
     try:
-        if not person:
-            raise ConfigurationError("--person is required")
+        if me and person:
+            raise ConfigurationError("Pass either --person or --me, not both")
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt != "html":
+            raise ConfigurationError("--open is only supported with --format html")
         since_dt, until_dt = parse_boundaries(since, until)
         data = generate_recap(
             path,
-            person_selector=person,
+            person_selector=None if me else person,
             window=window,
             since=since_dt,
             until=until_dt,
             branch=branch,
+            auto_sync=auto_sync,
         )
-        fmt = report_format.lower()
         if fmt == "json":
             rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
             rendered = render_recap_markdown(data["report"], language=language)
-        elif fmt == "html":
-            rendered = render_html_report(data["report"], language=language)
         else:
-            raise ConfigurationError(f"Unsupported format: {report_format}")
-        if output is not None:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(rendered, encoding="utf-8", newline="\n")
+            rendered = render_html_report(data["report"], language=language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            repository = discover_repository(path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(data["report"]["window"]["label"]))
+            resolved_output = layout.reports / f"recap-{label_slug}.html"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
     except Exception as exc:
         _exit_for_error(exc)
         return
@@ -988,10 +1060,10 @@ def recap_command(
     if json_output:
         emit_json(CommandEnvelope(command="recap", data=data))
         return
-    if output is not None:
+    if resolved_output is not None:
         totals = data["report"]["totals"]
         emit_human(
-            f"Recap ({data['report']['window']['label']}) written to {output}: "
+            f"Recap ({data['report']['window']['label']}) written to {resolved_output}: "
             f"{totals['commits']} commits, {totals['completedItems']} completed, "
             f"{totals['pendingItems']} pending."
         )
@@ -1095,6 +1167,241 @@ def install_agent_command(
         f"# Re-run with --apply to write this configuration.\n\n"
         f"{result.snippet}"
     )
+
+
+@outcome_app.command("list")
+def outcome_list_command(
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    file: Annotated[
+        Path | None,
+        typer.Option("--file", help="Optional custom outcomes YAML file path."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """List verified outcomes stored in the local repository or portfolio ledger."""
+    try:
+        data = list_outcomes(path, outcomes_file=file)
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+    if json_output:
+        emit_json(CommandEnvelope(command="outcome list", data=data))
+        return
+    if not data["outcomes"]:
+        emit_human(f"No verified outcomes recorded ({data['file']}).")
+        return
+    for item in data["outcomes"]:
+        evs = f" [{', '.join(item['evidenceIds'])}]" if item["evidenceIds"] else ""
+        emit_human(
+            f"{item['id']} ({item['verifiedAt']}, {item['verifiedBy']}): {item['text']}{evs}"
+        )
+
+
+@outcome_app.command("add")
+def outcome_add_command(
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    text: Annotated[str, typer.Option("--text", help="Verified outcome description.")] = "",
+    source: Annotated[str, typer.Option("--source", help="Supporting document/link/report.")] = "",
+    verified_by: Annotated[
+        str,
+        typer.Option("--verified-by", help="Reviewer/system who verified the metric."),
+    ] = "",
+    verified_at: Annotated[
+        str | None,
+        typer.Option("--verified-at", help="ISO date YYYY-MM-DD (defaults to today)."),
+    ] = None,
+    kind: Annotated[
+        str,
+        typer.Option("--kind", help="Outcome kind (default: OUTCOME)."),
+    ] = "OUTCOME",
+    outcome_id: Annotated[
+        str | None,
+        typer.Option("--id", help="Optional explicit ID (defaults to next OUT-xxx)."),
+    ] = None,
+    evidence: Annotated[
+        list[str] | None,
+        typer.Option("--evidence", help="Repeatable EV-xxx or <repoKey>:EV-xxx ID to link."),
+    ] = None,
+    tag: Annotated[
+        list[str] | None,
+        typer.Option("--tag", help="Repeatable category tag (e.g. performance, reliability)."),
+    ] = None,
+    verify_evidence: Annotated[
+        bool,
+        typer.Option(
+            "--verify-evidence/--no-verify-evidence",
+            help="Verify linked evidence IDs exist in persisted GCA runs.",
+        ),
+    ] = True,
+    file: Annotated[
+        Path | None,
+        typer.Option("--file", help="Optional custom outcomes YAML file path."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Record a verified business or engineering outcome linked to GCA evidence."""
+    try:
+        parsed_date = date.fromisoformat(verified_at) if verified_at else None
+        data = add_outcome(
+            path,
+            text=text,
+            source=source,
+            verified_by=verified_by,
+            verified_at=parsed_date,
+            kind=kind,
+            outcome_id=outcome_id,
+            evidence_ids=tuple(evidence or ()),
+            tags=tuple(tag or ()),
+            verify_evidence=verify_evidence,
+            outcomes_file=file,
+        )
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+    if json_output:
+        emit_json(CommandEnvelope(command="outcome add", data=data))
+        return
+    added = data["outcome"]
+    emit_human(
+        f"Saved outcome {added['id']} to {data['file']} (total: {data['totalOutcomes']})."
+    )
+
+
+@outcome_app.command("remove")
+def outcome_remove_command(
+    outcome_id: Annotated[str, typer.Argument(help="Outcome ID to remove (e.g. OUT-001).")],
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    file: Annotated[
+        Path | None,
+        typer.Option("--file", help="Optional custom outcomes YAML file path."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Remove a verified outcome by ID from the local ledger."""
+    try:
+        data = remove_outcome(path, outcome_id=outcome_id, outcomes_file=file)
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+    if json_output:
+        emit_json(CommandEnvelope(command="outcome remove", data=data))
+        return
+    emit_human(
+        f"Removed outcome {data['removedId']} from {data['file']} "
+        f"(remaining: {data['remainingOutcomes']})."
+    )
+
+
+@app.command("brag")
+def brag_command(
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option(
+            "--person",
+            help="Person selector (defaults to local git user.email).",
+        ),
+    ] = None,
+    me: Annotated[
+        bool,
+        typer.Option("--me", help="Explicitly resolve identity from local git config."),
+    ] = False,
+    year: Annotated[int | None, typer.Option("--year", help="Calendar year (e.g. 2026).")] = None,
+    quarter: Annotated[
+        str | None,
+        typer.Option("--quarter", help="Calendar quarter (e.g. 2026-Q3)."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    branch: Annotated[str | None, typer.Option("--branch", help="Optional branch filter.")] = None,
+    outcomes_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--outcomes",
+            help="Optional outcomes YAML file (defaults to .gca/outcomes.yml).",
+        ),
+    ] = None,
+    auto_sync: Annotated[
+        bool,
+        typer.Option(
+            "--auto-sync/--no-auto-sync",
+            help="Automatically initialize or incrementally sync the local .gca index.",
+        ),
+    ] = True,
+    language: Annotated[
+        str,
+        typer.Option("--language", help="Output language: zh-CN|en-US."),
+    ] = "zh-CN",
+    report_format: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: markdown|json|html."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered brag document."),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Render self-contained HTML and open it in the browser."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Generate an evidence-backed annual/quarterly Brag Document for one repository."""
+    try:
+        if me and person:
+            raise ConfigurationError("Pass either --person or --me, not both")
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt != "html":
+            raise ConfigurationError("--open is only supported with --format html")
+        since_dt, until_dt = parse_boundaries(since, until)
+        data = generate_brag(
+            path,
+            person_selector=None if me else person,
+            year=year,
+            quarter=quarter,
+            since=since_dt,
+            until=until_dt,
+            branch=branch,
+            outcomes_file=outcomes_file,
+            auto_sync=auto_sync,
+        )
+        if fmt == "json":
+            rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_brag_markdown(data["report"], language=language)
+        else:
+            rendered = render_html_report(data["report"], language=language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            repository = discover_repository(path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(data["report"]["period"]["label"]))
+            resolved_output = layout.reports / f"brag-{label_slug}.html"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+
+    if json_output:
+        emit_json(CommandEnvelope(command="brag", data=data))
+        return
+    if resolved_output is not None:
+        summary = data["report"]["summary"]
+        emit_human(
+            f"Brag document ({data['report']['period']['label']}) written to {resolved_output}: "
+            f"{summary['completedItems']} completed items, {summary['verifiedOutcomes']} outcomes."
+        )
+        return
+    typer.echo(rendered, nl=False)
 
 
 @app.command("uninit")

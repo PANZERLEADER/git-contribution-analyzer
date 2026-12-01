@@ -204,8 +204,29 @@ def test_single_repo_daily_and_custom_recap_cli(tmp_path: Path) -> None:
     assert exported["window"]["granularity"] == "custom"
     assert exported["totals"]["commits"] == 4
 
-    # 5. Error handling: missing --person, conflicting flags, invalid format
-    assert runner.invoke(app, ["recap", str(repo_path)]).exit_code == ExitCode.WORKSPACE_ERROR
+    # 5. Error handling: conflicting flags, invalid format, invalid --open combo
+    assert (
+        runner.invoke(
+            app,
+            ["recap", str(repo_path), "--person", "alice@example.com", "--me"],
+        ).exit_code
+        == ExitCode.WORKSPACE_ERROR
+    )
+    assert (
+        runner.invoke(
+            app,
+            [
+                "recap",
+                str(repo_path),
+                "--person",
+                "alice@example.com",
+                "--format",
+                "json",
+                "--open",
+            ],
+        ).exit_code
+        == ExitCode.WORKSPACE_ERROR
+    )
     bad_combo = runner.invoke(
         app,
         [
@@ -380,6 +401,17 @@ def test_portfolio_recap_cli_and_error_tolerance(tmp_path: Path) -> None:
     assert single_empty["report"]["totals"]["commits"] == 0
     assert single_empty["report"]["scope"]["matchedRepositories"] == 0
 
-    # 5. Missing --person error in portfolio recap
-    missing_person = runner.invoke(app, ["portfolio", "recap", str(portfolio_dir)])
-    assert missing_person.exit_code == ExitCode.WORKSPACE_ERROR
+    # 5. Auto-inferred single identity in portfolio recap works without --person
+    inferred_res = runner.invoke(
+        app,
+        ["portfolio", "recap", str(portfolio_dir), "--window", "7d", "--json"],
+    )
+    assert inferred_res.exit_code == ExitCode.SUCCESS, inferred_res.output
+    assert json.loads(inferred_res.output)["data"]["report"]["person"]["name"] == "Alice"
+
+    # 6. Conflicting --person and --me rejected
+    conflict_res = runner.invoke(
+        app,
+        ["portfolio", "recap", str(portfolio_dir), "--person", "Alice", "--me"],
+    )
+    assert conflict_res.exit_code == ExitCode.WORKSPACE_ERROR

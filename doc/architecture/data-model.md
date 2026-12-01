@@ -82,3 +82,14 @@ removes rebuildable baseline aggregates, not Git facts or historical analysis ru
 
 Upgrade is automatic during workspace open. Downgrade is a maintenance operation and must use a
 database backup. Migration and repository lifecycle paths are covered by integration tests.
+
+## Brag Document Schema And Outcomes Ledger (`0.8.0`)
+
+- **Brag Document Contract (`schemas/brag/v1.json`)**: Versioned JSON contract covering both
+  single-repository (`BRAG_DOCUMENT`) and multi-repository (`PORTFOLIO_BRAG_DOCUMENT`) annual or
+  quarterly impact documents (`ruleVersion: "brag-rules-v1"`). Raw author emails and comparative
+  team rankings are intentionally excluded.
+- **Outcomes Ledger (`.gca/outcomes.yml` & `.gca-portfolio/outcomes.yml`)**: Backward-compatible
+  extension of verified outcomes YAML adding optional `evidenceIds` (`EV-xxx` or
+  `<repoKey>:EV-xxx`) and `tags` fields, written atomically under workspace file locks via
+  `gca outcome add|list|remove` and auto-discovered by `gca brag` and `gca resume`.

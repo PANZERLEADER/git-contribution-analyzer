@@ -30,6 +30,8 @@ class VerifiedOutcome:
     verified_by: str
     verified_at: date
     kind: str = "OUTCOME"
+    evidence_ids: tuple[str, ...] = ()
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

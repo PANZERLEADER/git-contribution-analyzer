@@ -74,3 +74,13 @@ Occurrence 是可从本地 Git 重建的观察数据，低于展示阈值时也�
 
 打开工作区时会自动执行升级。降级属于维护操作，必须先备份数据库。集成测试覆盖
 迁移与仓库生命周期路径。
+
+## Brag Document 契约与成果簿账本（`0.8.0`）
+
+- **Brag Document 契约（`schemas/brag/v1.json`）**：版本化 JSON Schema 契约，覆盖单仓
+  （`BRAG_DOCUMENT`）与多仓（`PORTFOLIO_BRAG_DOCUMENT`）年度/季度个人成果簿（`ruleVersion: "brag-rules-v1"`），
+  严守防幻觉与隐私边界，不含原始邮箱与团队排名。
+- **成果簿账本（`.gca/outcomes.yml` 与 `.gca-portfolio/outcomes.yml`）**：向后兼容扩展既有
+  verified outcomes YAML 结构，新增可选字段 `evidenceIds`（绑定 `EV-xxx` 或 `<repoKey>:EV-xxx`）与
+  `tags`；通过 `gca outcome add|list|remove` 在工作区文件锁保护下原子写入，并由 `gca brag` 与
+  `gca resume` 自动发现加载。
