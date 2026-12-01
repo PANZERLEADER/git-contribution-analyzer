@@ -140,3 +140,24 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release-assets/* \
             --title "GCA $GITHUB_REF_NAME" \
             --notes-file "$COMBINED_NOTES"
+
+  publish-pypi:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PYPI_PUBLISH == 'true'
+    needs: publish
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/git-contribution-analyzer
+    permissions:
+      id-token: write
+    steps:
+      - name: Download Python packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: gca-packages
+          path: dist
+
+      - name: Publish to PyPI via Trusted Publishing (OIDC)
+        uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+        with:
+          packages-dir: dist/

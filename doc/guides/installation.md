@@ -28,16 +28,26 @@ For the optional desktop application:
 The ordinary core wheel does not install Qt. Use the `[gui]` extra or a `gca-gui-*` release
 artifact when a desktop interface is required.
 
-## Wheel Or pipx
+## PyPI, Wheel, pipx, Or uvx
+
+When published to PyPI (or using a locally built release wheel):
 
 ```powershell
+# Install globally in an isolated environment with pipx
+pipx install git-contribution-analyzer
+
+# Or run without global installation via uvx
+uvx --from git-contribution-analyzer gca --version
+
+# Or build and install from source
 python -m build
-python -m pip install dist/git_contribution_analyzer-0.5.1-py3-none-any.whl
-pipx install dist/git_contribution_analyzer-0.5.1-py3-none-any.whl
+python -m pip install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
+pipx install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
 gca --version
 ```
 
-Release CI validates the wheel in a fresh virtual environment before publishing artifacts.
+Release CI validates the wheel in a fresh virtual environment before publishing artifacts and
+supports OIDC Trusted Publishing to PyPI (`environment: pypi`).
 
 ## Standalone Artifact
 

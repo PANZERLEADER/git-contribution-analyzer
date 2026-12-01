@@ -1,0 +1,85 @@
+# GCA 只读证据 MCP Server 接入指南
+
+[中文文档索引](README.md) | [English](../guides/mcp-guide.md)
+
+GCA `0.7.0` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP)** `stdio` 服务端
+（`gca serve --mcp`），零新增第三方依赖，可直接接入 **Antigravity**、**Claude Code**、
+**OpenAI Codex** 与 **Cursor**，让 AI 编程助手在写日报、周报、晋升材料和简历时直接调用
+确定性本地证据并自动拦截幻觉引用。
+
+## 为什么将 GCA 接入 AI 助手？
+
+- **确定性事实优先**：Agent 通过结构化工具读取 GCA 的 SQLite 索引与纯领域规则，避免直接从
+  冗长 `git log` 中误算或幻觉发挥。
+- **防幻觉引用闭环**：AI 生成 Markdown 草稿后，可立即调用 `gca_verify_citations` 离线核验，
+  自动拦截裸写 `EV-xxx`、不存在的证据编号或未登记仓库。
+- **严格只读与隐私沙箱**：
+  - 启动时必须通过 `--workspace` 声明允许访问的白名单根目录，任何越权或 `../` 路径穿越都会
+    被拒绝，且报错不回显宿主机绝对路径；
+  - 工具输出绝不包含源代码 diff 正文、个人原始邮箱与宿主机绝对路径。
+
+## 使用 `gca install-agent` 一键配置
+
+默认以 `--dry-run` 预览配置片段（不修改本机文件）：
+
+```powershell
+gca install-agent --target antigravity --workspace ./my-portfolio
+gca install-agent --target codex --workspace ./my-portfolio
+gca install-agent --target claude --workspace ./my-portfolio
+gca install-agent --target cursor --workspace ./my-portfolio
+```
+
+确认无误后加上 `--apply` 写入对应客户端配置（若原配置文件已存在，会自动先生成带时间戳的备份，
+并幂等保留你原有的其他 MCP Server 配置）：
+
+```powershell
+gca install-agent --target antigravity --workspace ./my-portfolio --apply
+```
+
+如果你通过 `uvx` 或自定义可执行文件路径启动 GCA，可通过 `--command` 指定：
+
+```powershell
+gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
+```
+
+## 暴露的 6 个只读工具
+
+| 工具名 | 用途 | 核心参数 |
+|---|---|---|
+| `gca_portfolio_status` | 查看组合内成员仓索引健康与历史运行（无宿主机路径） | `portfolioDir` |
+| `gca_portfolio_summary` | 获取跨仓确定性贡献汇总（已脱敏邮箱，区分已交付与未合并） | `portfolioDir`, `person`, `since?`, `until?` |
+| `gca_get_evidence` | 检索单仓/多仓持久化证据摘要（`EV-xxx` 或 `<repoKey>:EV-xxx`，无源码 diff） | `targetDir`, `evidenceId?`, `query?`, `limit?` |
+| `gca_generate_recap` | 生成日报/周报/月报/季报复盘（`today`/`yesterday`/`7d`/`week`/`month`/`quarter`） | `targetDir`, `person`, `window?`, `since?`, `until?`, `language?` |
+| `gca_generate_portfolio_resume` | 生成带 `<repoKey>:EV-xxx` 引用与声明强度上限的跨项目简历 | `portfolioDir`, `person`, `targetRole?`, `language?`, `style?` |
+| `gca_verify_citations` | 离线校验 Markdown 文本中的证据引用与账实一致性 | `portfolioDir`, `markdownText`, `runId?` |
+
+## 手动配置示例
+
+### Antigravity / Claude Code / Cursor（JSON）
+
+```json
+{
+  "mcpServers": {
+    "gca": {
+      "command": "gca",
+      "args": ["serve", "--mcp", "--workspace", "./my-portfolio"]
+    }
+  }
+}
+```
+
+### OpenAI Codex（TOML）
+
+```toml
+[mcp_servers.gca]
+command = "gca"
+args = ["serve", "--mcp", "--workspace", "./my-portfolio"]
+```
+
+## PyPI Trusted Publishing（维护者启用说明）
+
+`.github/workflows/release.yml` 已内置基于 GitHub OIDC 的 `publish-pypi` Job：
+
+1. 在 PyPI 后台为 `git-contribution-analyzer` 绑定 Trusted Publisher（仓库 `PANZERLEADER/git-contribution-analyzer`，工作流 `release.yml`，环境名 `pypi`）。
+2. 在 GitHub 仓库 Settings -> Variables 中添加 `ENABLE_PYPI_PUBLISH=true`。
+3. 推送 `v*` 标签后，在三平台制品与 GitHub Release 发布成功后自动上传 wheel 与 sdist 至 PyPI。

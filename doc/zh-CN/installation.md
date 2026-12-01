@@ -27,16 +27,26 @@ Linux/macOS 使用 `.venv/bin/python` 和 `.venv/bin/gca`。
 
 普通 core wheel 不安装 Qt。需要桌面界面时使用 `[gui]` extra 或 `gca-gui-*` 发布制品。
 
-## Wheel 或 pipx
+## PyPI、Wheel、pipx 或 uvx
+
+从 PyPI 安装（或使用本地构建的 Release wheel）：
 
 ```powershell
+# 使用 pipx 在独立环境中全局安装
+pipx install git-contribution-analyzer
+
+# 或通过 uvx 零安装直接运行
+uvx --from git-contribution-analyzer gca --version
+
+# 或从源码本地构建并安装
 python -m build
-python -m pip install dist/git_contribution_analyzer-0.5.1-py3-none-any.whl
-pipx install dist/git_contribution_analyzer-0.5.1-py3-none-any.whl
+python -m pip install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
+pipx install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
 gca --version
 ```
 
-Release CI 会在发布制品前，在全新虚拟环境中验证 wheel 生命周期。
+Release CI 会在发布制品前，在全新虚拟环境中验证 wheel 生命周期，并支持通过 GitHub OIDC Trusted
+Publishing（`environment: pypi`）自动发布至 PyPI。
 
 ## Standalone 制品
 
