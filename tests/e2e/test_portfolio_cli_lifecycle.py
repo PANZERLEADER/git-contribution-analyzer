@@ -83,10 +83,24 @@ def test_portfolio_cli_full_e2e_lifecycle(tmp_path: Path) -> None:
     assert status_res.exit_code == ExitCode.SUCCESS, status_res.output
     assert json.loads(status_res.output)["data"]["totalRepositories"] == 3
 
-    # 3. gca portfolio sync
-    sync_res = runner.invoke(app, ["portfolio", "sync", str(portfolio_dir), "--json"])
+    # 3. gca portfolio sync (含并发与 verbose stderr 进度不污染 JSON 输出)
+    sync_res = runner.invoke(
+        app,
+        [
+            "portfolio",
+            "sync",
+            str(portfolio_dir),
+            "--concurrency",
+            "2",
+            "--verbose",
+            "--json",
+        ],
+    )
     assert sync_res.exit_code == ExitCode.SUCCESS, sync_res.output
-    sync_data = json.loads(sync_res.output)["data"]
+    json_line = next(
+        line for line in sync_res.output.splitlines() if line.strip().startswith("{")
+    )
+    sync_data = json.loads(json_line)["data"]
     assert sync_data["status"] == "COMPLETED"
     assert sync_data["syncedRepositories"] == 3
 

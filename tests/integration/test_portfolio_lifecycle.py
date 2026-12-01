@@ -21,6 +21,7 @@ from git_contribution_analyzer.application.use_cases.get_portfolio_status import
 from git_contribution_analyzer.application.use_cases.init_portfolio import init_portfolio
 from git_contribution_analyzer.application.use_cases.sync_portfolio import sync_portfolio
 from git_contribution_analyzer.application.use_cases.verify_portfolio import verify_portfolio
+from git_contribution_analyzer.domain.errors import ConfigurationError
 from git_contribution_analyzer.domain.models.portfolio import (
     PortfolioIdentityAlias,
     PortfolioIdentityRule,
@@ -202,3 +203,32 @@ def test_sync_portfolio_isolates_missing_repo_and_respects_cancellation(tmp_path
     source.cancel()
     with pytest.raises(OperationCancelled):
         sync_portfolio(portfolio_dir, cancellation=source.token)
+
+    with pytest.raises(ConfigurationError, match="concurrency"):
+        sync_portfolio(portfolio_dir, concurrency=0)
+
+
+def test_sync_portfolio_concurrent_mode_preserves_order_and_emits_progress(
+    tmp_path: Path,
+) -> None:
+    portfolio_dir = _setup_manifest_with_groups(tmp_path)
+    events: list[tuple[str, int, int, str]] = []
+
+    result = sync_portfolio(
+        portfolio_dir,
+        concurrency=2,
+        on_repo_progress=lambda key, current, total, detail: events.append(
+            (key, current, total, detail)
+        ),
+    )
+
+    assert result["status"] == "COMPLETED"
+    assert result["syncedRepositories"] == 3
+    assert [item["repoKey"] for item in result["synced"]] == [
+        "platform-api",
+        "ops-tool",
+        "billing-service",
+    ]
+    assert len(events) == 3
+    assert sorted(current for _, current, _, _ in events) == [1, 2, 3]
+    assert all(total == 3 for _, _, total, _ in events)

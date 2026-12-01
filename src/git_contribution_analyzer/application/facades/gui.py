@@ -330,12 +330,14 @@ class GuiApplicationFacade:
         portfolio_dir: Any,
         *,
         full_rebuild: bool = False,
+        concurrency: int = 1,
         progress: ProgressReporter | None = None,
         cancellation: CancellationToken | None = None,
     ) -> dict[str, Any]:
         return sync_portfolio(
             portfolio_dir,
             full_rebuild=full_rebuild,
+            concurrency=concurrency,
             progress=progress or NullProgressReporter(),
             cancellation=cancellation or NeverCancelledToken(),
         )

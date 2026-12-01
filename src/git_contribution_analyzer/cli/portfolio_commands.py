@@ -137,14 +137,34 @@ def portfolio_sync_command(
         bool,
         typer.Option("--fail-fast", help="Stop immediately on the first failing repository."),
     ] = False,
+    concurrency: Annotated[
+        int,
+        typer.Option("--concurrency", help="Number of repositories to sync concurrently (>=1)."),
+    ] = 1,
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", help="Print per-repository sync progress to stderr."),
+    ] = False,
     json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
 ) -> None:
     """Initialize or sync all member repositories and apply portfolio identity rules."""
+    progress_cb = (
+        (
+            lambda repo_key, current, total, detail: typer.echo(
+                f"[{current}/{total}] {repo_key}: {detail}",
+                err=True,
+            )
+        )
+        if verbose
+        else None
+    )
     try:
         result = sync_portfolio(
             path,
             full_rebuild=full_rebuild,
             continue_on_error=not fail_fast,
+            concurrency=concurrency,
+            on_repo_progress=progress_cb,
         )
     except (GcaError, ValueError) as exc:
         _exit_for_portfolio_error(exc)

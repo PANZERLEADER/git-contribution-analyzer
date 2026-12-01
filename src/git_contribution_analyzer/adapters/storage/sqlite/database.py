@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from threading import Lock
 from uuid import NAMESPACE_URL, uuid5
 
 from alembic import command
@@ -11,6 +12,8 @@ from sqlalchemy.dialects.sqlite import insert
 from git_contribution_analyzer.adapters.storage.sqlite.models import repositories
 from git_contribution_analyzer.domain.errors import WorkspaceError
 from git_contribution_analyzer.domain.models.repository import DiscoveredRepository
+
+_ALEMBIC_MIGRATION_LOCK = Lock()
 
 
 def database_url(path: Path) -> str:
@@ -42,7 +45,8 @@ def _alembic_config(path: Path) -> Config:
 def initialize_database(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        command.upgrade(_alembic_config(path), "head")
+        with _ALEMBIC_MIGRATION_LOCK:
+            command.upgrade(_alembic_config(path), "head")
     except Exception as exc:
         raise WorkspaceError(f"Unable to initialize database: {path}") from exc
 
