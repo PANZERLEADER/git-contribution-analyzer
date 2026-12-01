@@ -151,6 +151,10 @@ jobs:
     permissions:
       id-token: write
     steps:
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
       - name: Download Python packages
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -158,6 +162,6 @@ jobs:
           path: dist
 
       - name: Publish to PyPI via Trusted Publishing (OIDC)
-        uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
-        with:
-          packages-dir: dist/
+        run: |
+          python -m pip install --upgrade uv
+          uv publish --trusted-publishing always dist/*

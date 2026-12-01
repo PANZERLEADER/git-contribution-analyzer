@@ -27,9 +27,9 @@
   - 新增 `gca install-agent --target <antigravity|codex|claude|cursor>`，默认 `--dry-run` 仅预览配置，
     显式 `--apply` 时先备份再幂等合并写入客户端配置文件。
 - **PyPI Trusted Publishing、公开标杆 Demo 与双语文档升级**：
-  - 在 `.github/workflows/release.yml` 新增基于 GitHub OIDC 与 SHA 钉选 `pypa/gh-action-pypi-publish`
-    的 `publish-pypi` Job（受 `environment: pypi` 与 `vars.ENABLE_PYPI_PUBLISH` 控制，不阻塞三平台
-    独立包与 GitHub Release 发布）。
+  - 在 `.github/workflows/release.yml` 新增基于 GitHub OIDC 与原生 `uv publish --trusted-publishing always`
+    的零第三方 Action `publish-pypi` Job（受 `environment: pypi` 与 `vars.ENABLE_PYPI_PUBLISH` 控制，
+    不阻塞三平台独立包与 GitHub Release 发布）。
   - 新增 `scripts/build_public_demo.py` 一键生成经过隐私校验的脱敏交互式 HTML 与 Markdown Demo 展厅，
     全面升级中英双语 README，并新增 `doc/guides/mcp-guide.md` 与 `doc/zh-CN/mcp-guide.md`。
 

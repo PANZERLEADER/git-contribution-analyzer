@@ -15,9 +15,9 @@
 - Add a pure-stdlib read-only MCP `stdio` server (`gca serve --mcp --workspace <dir>`) exposing 6
   workspace-allowlisted, privacy-redacted evidence tools and `gca install-agent` (`--dry-run` /
   `--apply`) for Antigravity, OpenAI Codex, Claude Code, and Cursor.
-- Add OIDC `publish-pypi` workflow job (SHA-pinned `pypa/gh-action-pypi-publish` under
-  `environment: pypi`), `scripts/build_public_demo.py` sanitized offline demo generator, bilingual
-  MCP guides, and upgraded README quick-start tables.
+- Add OIDC `publish-pypi` workflow job (zero third-party actions via SHA-pinned GitHub actions and
+  `uv publish --trusted-publishing always` under `environment: pypi`), `scripts/build_public_demo.py`
+  sanitized offline demo generator, bilingual MCP guides, and upgraded README quick-start tables.
 
 ## 0.6.1 - 2026-12-01
 

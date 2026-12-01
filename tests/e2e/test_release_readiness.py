@@ -100,10 +100,11 @@ def test_should_define_standalone_release_workflow() -> None:
     assert "libegl1" in workflow
     assert "publish-pypi:" in workflow
     assert "id-token: write" in workflow
-    assert (
-        "pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e"
-        in workflow
-    )
+    assert "uv publish --trusted-publishing always dist/*" in workflow
+    for uses_ref in re.findall(r"uses:\s+([^\s#]+)", workflow):
+        assert re.fullmatch(r"actions/[A-Za-z0-9_.-]+@[0-9a-f]{40}", uses_ref), (
+            f"Release workflow action must be SHA-pinned under actions/*: {uses_ref}"
+        )
     assert (ROOT / "scripts/build_public_demo.py").is_file()
 
 
