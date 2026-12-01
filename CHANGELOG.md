@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-01
+
+- Add daily, weekly, monthly, and quarterly recap workflows (`gca recap` and `gca portfolio recap`)
+  backed by `schemas/recap/v1.json`, local-calendar shortcut windows (`today`/`yesterday`/`1d`/
+  `7d`/`14d`/`30d`/`week`/`month`/`quarter`), previous-period deltas, separated `AUTHORED_ONLY`
+  follow-ups, and copy-ready `verified-outcomes.yml` templates.
+- Add zero-CDN self-contained interactive HTML report exports (`--format html`) across `gca report`,
+  `gca recap`, and `gca portfolio assess|resume|recap` with theme toggle, SVG charts, search/group
+  filters, clickable `EV-xxx` / `<repoKey>:EV-xxx` evidence drawer, print styles, and strict XSS
+  escaping.
+- Add a pure-stdlib read-only MCP `stdio` server (`gca serve --mcp --workspace <dir>`) exposing 6
+  workspace-allowlisted, privacy-redacted evidence tools and `gca install-agent` (`--dry-run` /
+  `--apply`) for Antigravity, OpenAI Codex, Claude Code, and Cursor.
+- Add OIDC `publish-pypi` workflow job (SHA-pinned `pypa/gh-action-pypi-publish` under
+  `environment: pypi`), `scripts/build_public_demo.py` sanitized offline demo generator, bilingual
+  MCP guides, and upgraded README quick-start tables.
+
 ## 0.6.1 - 2026-12-01
 
 - Fix `gca portfolio assess` `commitsByEmail` counting to include merge commits in the filtered

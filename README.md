@@ -2,19 +2,59 @@
 
 [简体中文](README.zh-CN.md)
 
-GCA is a local, evidence-backed Git contribution analysis tool with a stable `gca` CLI and an
-optional cross-platform `gca-gui` desktop application. It separates deterministic repository facts
-from rule-based and LLM-assisted interpretation.
+GCA is a local, evidence-backed Git contribution analysis tool with a stable `gca` CLI, a
+zero-extra-dependency read-only **MCP Server**, self-contained interactive **HTML reports**, and
+an optional cross-platform `gca-gui` desktop application. It separates deterministic repository
+facts from rule-based and LLM-assisted interpretation.
 
-The 0.6.0 release introduces native multi-repository portfolio analysis (`gca portfolio`) with
-declarative `portfolio.yml` manifests, unified cross-repo identity normalization, versioned
-`portfolio-summary/v1` and `portfolio-resume/v1` contracts, `<repoKey>:EV-xxx` evidence
-verification, and Markdown/JSON export. It preserves all 0.5.x single-repository capabilities,
-observation-only historical structural baselines, and the PySide6/QML desktop workbench.
+The **0.7.0** release turns GCA from a one-off resume helper into a daily engineering memory and
+anti-hallucination evidence layer:
 
-[Installation](doc/guides/installation.md) | [Contributing](CONTRIBUTING.md) |
-[Security](SECURITY.md) | [Code of Conduct](CODE_OF_CONDUCT.md) |
+- **Daily / Weekly / Monthly / Quarterly Recaps (`gca recap` & `gca portfolio recap`)**: Generate
+  standup daily reports (`today`, `yesterday`, `1d`) and periodic recaps (`7d`, `14d`, `30d`,
+  `week`, `month`, `quarter`) with period deltas, separated `AUTHORED_ONLY` follow-ups, and
+  copy-ready `outcomes.yml` templates.
+- **Self-Contained Interactive HTML Reports (`--format html`)**: Zero-CDN offline single-file HTML
+  exports with light/dark theme toggle, SVG charts, search/group filters, clickable
+  `<repoKey>:EV-xxx` evidence drawer, and print-to-PDF styles.
+- **Read-Only Stdlib MCP Server (`gca serve --mcp` + `gca install-agent`)**: Expose 6 privacy-safe,
+  workspace-allowlisted tools to Antigravity, Claude Code, OpenAI Codex, and Cursor without adding
+  any third-party runtime dependencies.
+- **Native Multi-Repository Portfolios (`gca portfolio`)**: Declarative `portfolio.yml` manifests,
+  cross-repo identity normalization, concurrent `--concurrency` sync, and offline citation checks.
+
+[Installation](doc/guides/installation.md) | [MCP Guide](doc/guides/mcp-guide.md) |
+[Contributing](CONTRIBUTING.md) | [Security](SECURITY.md) |
+[Code of Conduct](CODE_OF_CONDUCT.md) |
 [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
+
+## Why GCA vs. Raw LLM Prompts?
+
+| Capability | Raw LLM over `git log` | GCA (`0.7.0`) |
+|---|---|---|
+| Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
+| Multi-email & multi-repo merging | Manual / double-counted | Deterministic identity normalization & `<repoKey>:EV-xxx` |
+| Fabricated metrics / claims | Frequent hallucinations | Claim-strength ceilings + offline `gca_verify_citations` |
+| Privacy & offline sharing | Sends raw diffs to cloud | Local-first SQLite, zero-CDN HTML, no source diffs or emails |
+
+## 30-Second Quick Start
+
+```powershell
+# Install via pipx or run ephemerally with uvx (once published to PyPI, or from a release wheel)
+pipx install git-contribution-analyzer
+# or: uvx --from git-contribution-analyzer gca --version
+
+# Generate a daily standup recap for one repository (Markdown or interactive HTML)
+gca recap ./path/to/repo --person alice@example.com --window today
+gca recap ./path/to/repo --person alice@example.com --window 7d --format html --output week.html
+
+# Preview or install read-only MCP config for Antigravity / Codex / Claude / Cursor
+gca install-agent --target antigravity --workspace ./my-portfolio
+gca install-agent --target antigravity --workspace ./my-portfolio --apply
+
+# Build a sanitized offline HTML & Markdown demo gallery locally
+python scripts/build_public_demo.py --output dist/public-demo
+```
 
 ## Development
 
@@ -124,9 +164,13 @@ gca uninit D:\path\to\repository --yes
 gca portfolio init D:\path\to\portfolio --scan-root D:\path\to\repos --group core --json
 gca portfolio status D:\path\to\portfolio --json
 gca portfolio sync D:\path\to\portfolio --concurrency 4 --verbose --json
-gca portfolio assess D:\path\to\portfolio --person alice@example.com --no-llm --format markdown --output summary.md --json
-gca portfolio resume D:\path\to\portfolio --person alice@example.com --target-role "Backend Engineer" --no-llm --format markdown --output resume.md --json
+gca portfolio assess D:\path\to\portfolio --person alice@example.com --no-llm --format html --output summary.html --json
+gca portfolio resume D:\path\to\portfolio --person alice@example.com --target-role "Backend Engineer" --no-llm --format html --output resume.html --json
+gca portfolio recap D:\path\to\portfolio --person alice@example.com --window 7d --format html --output recap.html --json
 gca portfolio verify D:\path\to\portfolio --run latest --resume-file resume.md --json
+
+# Serve read-only MCP tools over stdio (workspace allowlist required).
+gca serve --mcp --workspace D:\path\to\portfolio
 ```
 
 Phase 2 indexes refs, commits, parent relationships, file changes, identities, stable
@@ -329,12 +373,14 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Data model and migrations](doc/architecture/data-model.md)
 - [CLI reference](doc/cli/cli-reference.md)
 - [Installation, upgrade and removal](doc/guides/installation.md)
+- [Read-only MCP server guide](doc/guides/mcp-guide.md)
 - [CodeGraph and Understand-Anything](doc/guides/code-intelligence.md)
 - [Assessment and resume methodology](doc/guides/methodology.md)
 - [Privacy and provider data boundaries](doc/guides/privacy.md)
 - [Golden dataset](doc/testing/golden-dataset.md)
 - [Structural calibration protocol](doc/testing/structural-calibration.md)
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
+- [0.7.0 release](doc/releases/0.7.0.md)
 - [0.6.1 release](doc/releases/0.6.1.md)
 - [0.6.0 release](doc/releases/0.6.0.md)
 - [0.5.1 release](doc/releases/0.5.1.md)

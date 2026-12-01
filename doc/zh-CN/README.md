@@ -2,7 +2,7 @@
 
 [返回中文 README](../../README.zh-CN.md) | [English documentation](../../README.md)
 
-本目录提供 GCA 0.6.1 核心用户文档的简体中文版本。英文文档仍是原始技术契约；中文文档与其
+本目录提供 GCA 0.7.0 核心用户文档的简体中文版本。英文文档仍是原始技术契约；中文文档与其
 保持相同的 CLI、配置键、状态枚举、Schema 和安全边界。
 
 ## 快速入口
@@ -11,10 +11,12 @@
 - [data-model.md](data-model.md)：`.gca` 工作区、SQLite 表和迁移。
 - [cli-reference.md](cli-reference.md)：命令、参数、Provider 和退出码。
 - [installation.md](installation.md)：开发安装、wheel、pipx、standalone、升级和卸载。
+- [mcp-guide.md](mcp-guide.md)：只读 MCP `stdio` Server 与 `gca install-agent` 接入指南。
 - [methodology.md](methodology.md)：完成状态、工作规模、难度和简历 claim 规则。
 - [privacy.md](privacy.md)：本地数据、LLM 上下文、报告分享和保留策略。
 - [provider-guide.md](provider-guide.md)：HTTP、Ollama、Codex CLI、Claude CLI 配置。
 - [golden-dataset.md](golden-dataset.md)：确定性规则和双轨 E2E 的黄金仓库契约。
+- [release-0.7.0.md](release-0.7.0.md)：0.7.0 高频周期复盘、单文件交互式 HTML 报告、只读 MCP Server 与 PyPI OIDC 分发。
 - [release-0.6.1.md](release-0.6.1.md)：0.6.1 多仓并发同步、逐仓进度、邮箱统计修复与依赖安全刷新。
 - [release-0.6.0.md](release-0.6.0.md)：0.6.0 多仓库组合（Portfolio）跨项目分析与自动校验。
 - [release-0.5.1.md](release-0.5.1.md)：0.5.1 工作区迁移、身份合并和发布说明修复。

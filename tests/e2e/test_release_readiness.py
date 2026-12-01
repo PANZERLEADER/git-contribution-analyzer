@@ -13,6 +13,7 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/architecture/data-model.md",
         "doc/cli/cli-reference.md",
         "doc/guides/installation.md",
+        "doc/guides/mcp-guide.md",
         "doc/guides/methodology.md",
         "doc/guides/privacy.md",
         "doc/testing/golden-dataset.md",
@@ -25,12 +26,15 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/releases/0.5.1.md",
         "doc/releases/0.6.0.md",
         "doc/releases/0.6.1.md",
+        "doc/releases/0.7.0.md",
+        "doc/zh-CN/mcp-guide.md",
         "doc/zh-CN/release-0.4.0.md",
         "doc/zh-CN/release-0.4.1.md",
         "doc/zh-CN/release-0.5.0.md",
         "doc/zh-CN/release-0.5.1.md",
         "doc/zh-CN/release-0.6.0.md",
         "doc/zh-CN/release-0.6.1.md",
+        "doc/zh-CN/release-0.7.0.md",
         "THIRD_PARTY_NOTICES.md",
     )
 
@@ -94,6 +98,13 @@ def test_should_define_standalone_release_workflow() -> None:
     assert "gca-gui-macos-x86_64.app.zip" in workflow
     assert "python scripts/verify_gui_standalone.py" in workflow
     assert "libegl1" in workflow
+    assert "publish-pypi:" in workflow
+    assert "id-token: write" in workflow
+    assert (
+        "pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e"
+        in workflow
+    )
+    assert (ROOT / "scripts/build_public_demo.py").is_file()
 
 
 def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
@@ -104,7 +115,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
         [
             "python",
             str(ROOT / "scripts" / "build_release_notes.py"),
-            "0.6.1",
+            "0.7.0",
             str(output),
         ],
         cwd=ROOT,
@@ -114,18 +125,29 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
     )
     content = output.read_text(encoding="utf-8")
 
-    assert "## Fixes And Enhancements" in content
-    assert "## 修复与增强" in content
+    assert "## Highlights" in content
+    assert "## 核心新增" in content
     assert "\ufffd" not in content
     assert "????" not in content
     assert (
         "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/"
-        "v0.6.1/doc/zh-CN/release-0.6.1.md"
+        "v0.7.0/doc/zh-CN/release-0.7.0.md"
     ) in content
 
 
 def test_release_language_links_should_be_absolute_and_tag_pinned() -> None:
-    versions = ("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.5.1", "0.6.0", "0.6.1")
+    versions = (
+        "0.1.0",
+        "0.2.0",
+        "0.3.0",
+        "0.4.0",
+        "0.4.1",
+        "0.5.0",
+        "0.5.1",
+        "0.6.0",
+        "0.6.1",
+        "0.7.0",
+    )
     base = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob"
 
     for version in versions:
@@ -163,6 +185,7 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.5.1 - 2026-07-17" in changelog
     assert "## 0.6.0 - 2026-12-01" in changelog
     assert "## 0.6.1 - 2026-12-01" in changelog
+    assert "## 0.7.0 - 2026-12-01" in changelog
 
 
 def test_should_not_publish_real_identity_or_machine_paths_in_documentation() -> None:
