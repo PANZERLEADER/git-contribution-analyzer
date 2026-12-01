@@ -29,8 +29,8 @@
 **目标**：先立测试夹具与版本化 JSON Schema，为后续阶段建立确定性基线。
 
 - 新增版本化 Schema：
-  - `schemas/portfolio-summary/v1/portfolio-summary.schema.json`
-  - `schemas/portfolio-resume/v1/portfolio-resume.schema.json`
+  - `schemas/portfolio-summary/v1.json`
+  - `schemas/portfolio-resume/v1.json`
 - 新增多仓测试夹具构建器 `tests/helpers/portfolio_fixture.py`：
   - 合成 3 个跨 2 个分组的本地 Git 仓库（`platform-api`、`billing-service`、`ops-tool`）；
   - 覆盖双邮箱同一开发者、仅作者分支提交（`AUTHORED_ONLY`）、合并提交、零命中仓库、同名目录冲突与已验证成果 YAML。

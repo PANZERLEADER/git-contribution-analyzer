@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gca.local/schemas/portfolio-resume/v1.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "reportType",
+    "portfolioSnapshotId",
+    "person",
+    "targetRole",
+    "language",
+    "style",
+    "professionalSummary",
+    "projectGroups",
+    "representativeSkills",
+    "pendingSelfInputs",
+    "omittedClaims",
+    "warnings",
+    "limitations"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "reportType": { "const": "PORTFOLIO_RESUME" },
+    "portfolioSnapshotId": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "person": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "targetRole": { "type": "string" },
+    "language": { "enum": ["zh-CN", "en-US"] },
+    "style": { "enum": ["concise", "star", "xyz"] },
+    "professionalSummary": { "type": "string", "minLength": 1 },
+    "projectGroups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "group",
+          "repositories",
+          "commits",
+          "deliveredCommits",
+          "bullets"
+        ],
+        "properties": {
+          "group": { "type": "string", "minLength": 1 },
+          "repositories": { "type": "integer", "minimum": 1 },
+          "commits": { "type": "integer", "minimum": 0 },
+          "deliveredCommits": { "type": "integer", "minimum": 0 },
+          "bullets": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/qualifiedClaim" }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "representativeSkills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["capability", "repositories", "evidenceIds"],
+        "properties": {
+          "capability": { "type": "string", "minLength": 1 },
+          "repositories": { "type": "integer", "minimum": 1 },
+          "evidenceIds": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/qualifiedEvidenceId" }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pendingSelfInputs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "omittedClaims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["candidate", "reasonCode", "missingEvidence"],
+        "properties": {
+          "candidate": { "type": "string", "minLength": 1 },
+          "reasonCode": { "type": "string", "minLength": 1 },
+          "missingEvidence": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "limitations": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  },
+  "$defs": {
+    "qualifiedEvidenceId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+:EV-\\d+$"
+    },
+    "qualifiedItemId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$"
+    },
+    "qualifiedClaim": {
+      "type": "object",
+      "required": [
+        "text",
+        "claimStrength",
+        "contributionItemIds",
+        "evidenceIds",
+        "verifiedOutcomeIds",
+        "confidence",
+        "pending"
+      ],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "claimStrength": { "enum": ["CONTRIBUTED", "IMPLEMENTED", "LED"] },
+        "contributionItemIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/qualifiedItemId" }
+        },
+        "evidenceIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/qualifiedEvidenceId" }
+        },
+        "verifiedOutcomeIds": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "pending": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

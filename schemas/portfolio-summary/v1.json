@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gca.local/schemas/portfolio-summary/v1.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "reportType",
+    "portfolioSnapshotId",
+    "portfolioName",
+    "gcaVersion",
+    "mode",
+    "identity",
+    "scope",
+    "totals",
+    "groups",
+    "highConfidenceCapabilities",
+    "structuralObservation",
+    "repositories",
+    "warnings",
+    "limitations"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "reportType": { "const": "PORTFOLIO_SUMMARY" },
+    "portfolioSnapshotId": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "portfolioName": { "type": "string", "minLength": 1 },
+    "gcaVersion": { "type": "string", "minLength": 1 },
+    "mode": { "enum": ["deterministic-no-llm", "llm-assisted"] },
+    "identity": {
+      "type": "object",
+      "required": [
+        "canonicalName",
+        "canonicalEmail",
+        "mergedSelectors",
+        "commitsByEmail",
+        "notes"
+      ],
+      "properties": {
+        "canonicalName": { "type": "string", "minLength": 1 },
+        "canonicalEmail": { "type": "string", "minLength": 1 },
+        "mergedSelectors": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "commitsByEmail": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "notes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "discoveredRepositories",
+        "matchedRepositories",
+        "failedRepositories",
+        "firstAuthoredAt",
+        "lastAuthoredAt"
+      ],
+      "properties": {
+        "discoveredRepositories": { "type": "integer", "minimum": 0 },
+        "matchedRepositories": { "type": "integer", "minimum": 0 },
+        "failedRepositories": { "type": "integer", "minimum": 0 },
+        "firstAuthoredAt": { "type": ["string", "null"] },
+        "lastAuthoredAt": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "commits",
+        "deliveredCommits",
+        "landedCommits",
+        "releasedCommits",
+        "authoredOnlyCommits",
+        "revertedCommits",
+        "mergeCommits",
+        "fileChangeRecords",
+        "insertions",
+        "deletions",
+        "completedItems",
+        "pendingItems",
+        "reworkItems",
+        "integrationItems",
+        "difficulty"
+      ],
+      "properties": {
+        "commits": { "type": "integer", "minimum": 0 },
+        "deliveredCommits": { "type": "integer", "minimum": 0 },
+        "landedCommits": { "type": "integer", "minimum": 0 },
+        "releasedCommits": { "type": "integer", "minimum": 0 },
+        "authoredOnlyCommits": { "type": "integer", "minimum": 0 },
+        "revertedCommits": { "type": "integer", "minimum": 0 },
+        "mergeCommits": { "type": "integer", "minimum": 0 },
+        "fileChangeRecords": { "type": "integer", "minimum": 0 },
+        "insertions": { "type": "integer", "minimum": 0 },
+        "deletions": { "type": "integer", "minimum": 0 },
+        "completedItems": { "type": "integer", "minimum": 0 },
+        "pendingItems": { "type": "integer", "minimum": 0 },
+        "reworkItems": { "type": "integer", "minimum": 0 },
+        "integrationItems": { "type": "integer", "minimum": 0 },
+        "difficulty": { "$ref": "#/$defs/difficultyDistribution" }
+      },
+      "additionalProperties": false
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "repositories",
+          "commits",
+          "deliveredCommits",
+          "authoredOnlyCommits",
+          "mergeCommits",
+          "fileChangeRecords",
+          "insertions",
+          "deletions",
+          "completedItems",
+          "pendingItems",
+          "highRiskItems"
+        ],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "repositories": { "type": "integer", "minimum": 0 },
+          "commits": { "type": "integer", "minimum": 0 },
+          "deliveredCommits": { "type": "integer", "minimum": 0 },
+          "authoredOnlyCommits": { "type": "integer", "minimum": 0 },
+          "mergeCommits": { "type": "integer", "minimum": 0 },
+          "fileChangeRecords": { "type": "integer", "minimum": 0 },
+          "insertions": { "type": "integer", "minimum": 0 },
+          "deletions": { "type": "integer", "minimum": 0 },
+          "completedItems": { "type": "integer", "minimum": 0 },
+          "pendingItems": { "type": "integer", "minimum": 0 },
+          "highRiskItems": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "highConfidenceCapabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["capability", "repositories"],
+        "properties": {
+          "capability": { "type": "string", "minLength": 1 },
+          "repositories": { "type": "integer", "minimum": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "structuralObservation": {
+      "type": "object",
+      "required": [
+        "hotspotSignalRepositories",
+        "couplingSignalRepositories",
+        "historicalBaselineBuilds",
+        "affectsDifficultyRankingOrResume",
+        "note"
+      ],
+      "properties": {
+        "hotspotSignalRepositories": { "type": "integer", "minimum": 0 },
+        "couplingSignalRepositories": { "type": "integer", "minimum": 0 },
+        "historicalBaselineBuilds": { "type": "integer", "minimum": 0 },
+        "affectsDifficultyRankingOrResume": { "const": false },
+        "note": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "repositories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "repoKey",
+          "group",
+          "branch",
+          "indexedHeadCommit",
+          "commits",
+          "delivered",
+          "authoredOnly",
+          "completedItems",
+          "pendingItems"
+        ],
+        "properties": {
+          "repoKey": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+          "group": { "type": "string", "minLength": 1 },
+          "branch": { "type": "string", "minLength": 1 },
+          "indexedHeadCommit": { "type": ["string", "null"] },
+          "commits": { "type": "integer", "minimum": 0 },
+          "delivered": { "type": "integer", "minimum": 0 },
+          "authoredOnly": { "type": "integer", "minimum": 0 },
+          "completedItems": { "type": "integer", "minimum": 0 },
+          "pendingItems": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "limitations": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  },
+  "$defs": {
+    "difficultyDistribution": {
+      "type": "object",
+      "required": ["HIGH_RISK", "STANDARD", "ROUTINE", "COMPLEX"],
+      "properties": {
+        "HIGH_RISK": { "type": "integer", "minimum": 0 },
+        "STANDARD": { "type": "integer", "minimum": 0 },
+        "ROUTINE": { "type": "integer", "minimum": 0 },
+        "COMPLEX": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
