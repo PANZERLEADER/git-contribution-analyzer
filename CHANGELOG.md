@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-02
+
+- Add 10-second zero-friction `gca recap --open` workflow with read-only local `git config`
+  identity detection (`--me`), automatic `.gca/` initialization & incremental sync (`--auto-sync` /
+  `--no-auto-sync`), and browser HTML launch (`--open`); enrich `pyproject.toml` with PyPI URLs,
+  keywords, and `4 - Beta` classifier.
+- Upgrade the pure-stdlib read-only MCP server to MCP 2.0: add `prompts/list`, `prompts/get`,
+  `resources/list`, and `resources/read`, add `gca_workspace_overview` (7 tools total), unify all
+  tools to support both single repositories and multi-repo portfolios with optional `person`
+  fallback, and ship 4 built-in prompts and 2 sanitized resources.
+- Add personal Brag Document & Verified Outcomes ledger (`gca outcome add|list|remove`, `gca brag`,
+  `gca portfolio brag`, versioned `schemas/brag/v1.json`, bilingual Markdown & interactive HTML
+  views), backward-compatible `evidenceIds`/`tags` in `outcomes.yml`, and automatic default
+  outcomes discovery in `gca resume` and `gca portfolio resume`.
+- Align `gca-gui` with Recap & Brag generation, Outcomes ledger management, and interactive HTML
+  export/open through `GuiApplicationFacade` while keeping `domain`, `application`, and CLI
+  standalone artifacts strictly Qt-free.
+- Add `.github/workflows/pages.yml` for GitHub Pages Live Demo deployment, upgrade
+  `scripts/build_public_demo.py` with Brag Document and anti-hallucination comparison pages, add
+  offline SVG visual cards (`doc/assets/`), open-source Spotlight Actions guide, and MCP Registry
+  listing metadata.
+
 ## 0.7.0 - 2026-12-01
 
 - Add daily, weekly, monthly, and quarterly recap workflows (`gca recap` and `gca portfolio recap`)

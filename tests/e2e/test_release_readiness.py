@@ -27,6 +27,10 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/releases/0.6.0.md",
         "doc/releases/0.6.1.md",
         "doc/releases/0.7.0.md",
+        "doc/releases/0.8.0.md",
+        "doc/guides/github-actions-spotlight.md",
+        "doc/guides/mcp-registry-listing.md",
+        "doc/zh-CN/github-actions-spotlight.md",
         "doc/zh-CN/mcp-guide.md",
         "doc/zh-CN/release-0.4.0.md",
         "doc/zh-CN/release-0.4.1.md",
@@ -35,6 +39,7 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/zh-CN/release-0.6.0.md",
         "doc/zh-CN/release-0.6.1.md",
         "doc/zh-CN/release-0.7.0.md",
+        "doc/zh-CN/release-0.8.0.md",
         "THIRD_PARTY_NOTICES.md",
     )
 
@@ -116,7 +121,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
         [
             "python",
             str(ROOT / "scripts" / "build_release_notes.py"),
-            "0.7.0",
+            "0.8.0",
             str(output),
         ],
         cwd=ROOT,
@@ -132,7 +137,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
     assert "????" not in content
     assert (
         "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/"
-        "v0.7.0/doc/zh-CN/release-0.7.0.md"
+        "v0.8.0/doc/zh-CN/release-0.8.0.md"
     ) in content
 
 
@@ -148,6 +153,7 @@ def test_release_language_links_should_be_absolute_and_tag_pinned() -> None:
         "0.6.0",
         "0.6.1",
         "0.7.0",
+        "0.8.0",
     )
     base = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob"
 
@@ -187,6 +193,8 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.6.0 - 2026-12-01" in changelog
     assert "## 0.6.1 - 2026-12-01" in changelog
     assert "## 0.7.0 - 2026-12-01" in changelog
+    assert "## 0.8.0 - 2026-12-02" in changelog
+    assert (ROOT / ".github/workflows/pages.yml").is_file()
 
 
 def test_should_not_publish_real_identity_or_machine_paths_in_documentation() -> None:

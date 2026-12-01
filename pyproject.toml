@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "git-contribution-analyzer"
-version = "0.7.0"
+version = "0.8.0"
 description = "Evidence-backed Git contribution analysis with pluggable LLM providers."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,8 +12,18 @@ license = { file = "LICENSE" }
 authors = [
   { name = "Git Contribution Analyzer Contributors" },
 ]
+keywords = [
+  "git",
+  "contribution-analysis",
+  "mcp",
+  "model-context-protocol",
+  "resume",
+  "recap",
+  "brag-document",
+  "developer-tools",
+]
 classifiers = [
-  "Development Status :: 3 - Alpha",
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
   "Environment :: MacOS X",
   "Environment :: Win32 (MS Windows)",
@@ -22,6 +32,7 @@ classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Version Control :: Git",
 ]
 dependencies = [
   "alembic>=1.14,<2",
@@ -36,6 +47,13 @@ dependencies = [
   "sqlalchemy>=2.0,<3",
   "typer>=0.16,<1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/PANZERLEADER/git-contribution-analyzer"
+Repository = "https://github.com/PANZERLEADER/git-contribution-analyzer"
+Documentation = "https://github.com/PANZERLEADER/git-contribution-analyzer#readme"
+Changelog = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/main/CHANGELOG.md"
+Issues = "https://github.com/PANZERLEADER/git-contribution-analyzer/issues"
 
 [project.optional-dependencies]
 dev = [
