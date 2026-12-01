@@ -127,3 +127,45 @@ def test_structural_facade_should_route_status_show_and_prune(
         "deletedBaselines": 2,
         "remainingBaselines": 3,
     }
+
+
+def test_portfolio_facade_should_route_status_sync_assess_resume_and_verify(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        gui_module,
+        "get_portfolio_status",
+        lambda path: {"portfolioName": "demo", "totalRepositories": 3},
+    )
+    monkeypatch.setattr(
+        gui_module,
+        "sync_portfolio",
+        lambda path, **kwargs: {"status": "COMPLETED", "syncedRepositories": 3},
+    )
+    monkeypatch.setattr(
+        gui_module,
+        "assess_portfolio",
+        lambda path, **kwargs: {"runId": "run-1", "status": "COMPLETED"},
+    )
+    monkeypatch.setattr(
+        gui_module,
+        "generate_portfolio_resume",
+        lambda path, **kwargs: {"runId": "run-2", "status": "COMPLETED"},
+    )
+    monkeypatch.setattr(
+        gui_module,
+        "verify_portfolio",
+        lambda path, **kwargs: {"ok": True, "checkedRepositories": 3},
+    )
+
+    facade = GuiApplicationFacade()
+    portfolio_dir = Path("portfolio")
+    assert facade.portfolio_status(portfolio_dir)["totalRepositories"] == 3
+    assert facade.portfolio_sync(portfolio_dir)["status"] == "COMPLETED"
+    assert facade.portfolio_assess(portfolio_dir, person_selector="alice@example.com")["runId"] == (
+        "run-1"
+    )
+    assert facade.portfolio_resume(portfolio_dir, person_selector="alice@example.com")["runId"] == (
+        "run-2"
+    )
+    assert facade.portfolio_verify(portfolio_dir)["ok"] is True

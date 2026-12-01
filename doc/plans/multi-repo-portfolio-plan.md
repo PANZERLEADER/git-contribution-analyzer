@@ -10,7 +10,7 @@
 | 技术栈 | Python 3.12+、Typer、Pydantic 2、SQLAlchemy 2、SQLite、PySide6/QML、pytest、jsonschema |
 | 相关提案 | `doc/proposals/multi-repo-portfolio-proposals.md`（方案二：声明式清单 + 联邦聚合） |
 | 实施方法 | 分阶段 RED -> GREEN -> IMPROVE，严守四层单向依赖与单仓零回归 |
-| 计划状态 | 提案与计划已定稿，待启动 Phase 0 |
+| 计划状态 | Phase 0 ~ Phase 5 已实施完成并通过全量质量门禁（`0.6.0`） |
 
 ## 2. 架构边界与不变量检查表
 

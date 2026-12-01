@@ -139,7 +139,7 @@ def test_index_should_migrate_an_existing_workspace(tmp_path: Path) -> None:
     status = runner.invoke(app, ["status", str(repo), "--json"])
 
     assert result.exit_code == 0
-    assert json.loads(status.stdout)["data"]["toolVersion"] == "0.5.1"
+    assert json.loads(status.stdout)["data"]["toolVersion"] == "0.6.0"
     engine = _database(repo)
     with engine.connect() as connection:
         revision = connection.execute(

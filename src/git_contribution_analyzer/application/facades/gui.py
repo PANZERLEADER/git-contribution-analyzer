@@ -28,13 +28,20 @@ from git_contribution_analyzer.application.services.time_boundaries import (
     parse_boundaries,
     uses_system_timezone,
 )
+from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
 from git_contribution_analyzer.application.use_cases.assess_work import assess_work
 from git_contribution_analyzer.application.use_cases.assess_work_series import assess_work_series
 from git_contribution_analyzer.application.use_cases.compare_assessment_runs import (
     compare_assessment_runs,
 )
 from git_contribution_analyzer.application.use_cases.export_report import export_report
+from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
+    generate_portfolio_resume,
+)
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
+from git_contribution_analyzer.application.use_cases.get_portfolio_status import (
+    get_portfolio_status,
+)
 from git_contribution_analyzer.application.use_cases.get_run import get_run
 from git_contribution_analyzer.application.use_cases.get_status import get_status
 from git_contribution_analyzer.application.use_cases.index_repository import index_repository
@@ -60,7 +67,9 @@ from git_contribution_analyzer.application.use_cases.recover_runs import (
     recover_interrupted_runs,
 )
 from git_contribution_analyzer.application.use_cases.run_doctor import run_doctor
+from git_contribution_analyzer.application.use_cases.sync_portfolio import sync_portfolio
 from git_contribution_analyzer.application.use_cases.test_provider import test_provider
+from git_contribution_analyzer.application.use_cases.verify_portfolio import verify_portfolio
 from git_contribution_analyzer.domain.errors import (
     ConfigurationError,
     GcaError,
@@ -312,6 +321,79 @@ class GuiApplicationFacade:
 
     def test_provider(self, path: Any) -> dict[str, Any]:
         return test_provider(path)
+
+    def portfolio_status(self, portfolio_dir: Any) -> dict[str, Any]:
+        return get_portfolio_status(portfolio_dir)
+
+    def portfolio_sync(
+        self,
+        portfolio_dir: Any,
+        *,
+        full_rebuild: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        return sync_portfolio(
+            portfolio_dir,
+            full_rebuild=full_rebuild,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+
+    def portfolio_assess(
+        self,
+        portfolio_dir: Any,
+        *,
+        person_selector: str,
+        refresh: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        return assess_portfolio(
+            portfolio_dir,
+            person_selector=person_selector,
+            refresh=refresh,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+
+    def portfolio_resume(
+        self,
+        portfolio_dir: Any,
+        *,
+        person_selector: str,
+        target_role: str = "",
+        language: str = "zh-CN",
+        style: str = "star",
+        max_bullets_per_group: int = 6,
+        include_pending: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        return generate_portfolio_resume(
+            portfolio_dir,
+            person_selector=person_selector,
+            target_role=target_role,
+            language=language,
+            style=style,
+            max_bullets_per_group=max_bullets_per_group,
+            include_pending=include_pending,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+
+    def portfolio_verify(
+        self,
+        portfolio_dir: Any,
+        *,
+        run_id: str = "latest",
+        resume_markdown_path: Any = None,
+    ) -> dict[str, Any]:
+        return verify_portfolio(
+            portfolio_dir,
+            run_id=run_id,
+            resume_markdown_path=resume_markdown_path,
+        )
 
     @staticmethod
     def map_error(error: Exception) -> GuiError:

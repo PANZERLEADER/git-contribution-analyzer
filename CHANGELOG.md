@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-01
+
+- Add native multi-repository portfolio workflow (`gca portfolio init|status|sync|assess|resume|verify`)
+  backed by declarative `portfolio.yml` manifests and isolated `.gca-portfolio/` workspaces.
+- Add versioned `schemas/portfolio-summary/v1.json` and `schemas/portfolio-resume/v1.json` contracts
+  enforcing qualified `<repoKey>:EV-xxx` evidence namespaces, observation-only structural counts,
+  and deterministic accounting verification.
+- Add portfolio-level exact email/alias identity synchronization, Markdown summary and cross-project
+  resume renderers, `GuiApplicationFacade` portfolio routing, and `scripts/benchmark_portfolio.py`.
+- Add single-source multi-platform AI agent rules (`AGENTS.md`, thin bridges, `.agents/skills/`) and
+  tighten release-readiness privacy and anti-drift checks.
+- Consolidate Python dependency and GitHub Actions upgrades (`pytest 9`, `mypy 2`, `rich 15`,
+  `portalocker 4`, `gitpython 3.2`, `actions/checkout v7`, `actions/setup-python v7`).
+
 ## 0.5.1 - 2026-07-17
 
 - Apply additive SQLite migrations when `status`, `doctor`, `sync` or `index` opens an existing
