@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from git_contribution_analyzer.adapters.git.repository_discovery import discover_repository
+from git_contribution_analyzer.adapters.storage.sqlite.analysis import SqliteAnalysisStore
+from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.application.ports.cancellation import (
     CancellationToken,
     NeverCancelledToken,
@@ -14,10 +16,16 @@ from git_contribution_analyzer.application.ports.progress import (
     NullProgressReporter,
     ProgressReporter,
 )
+from git_contribution_analyzer.application.services.default_person import (
+    resolve_repo_default_person,
+)
 from git_contribution_analyzer.application.use_cases.analyze_contributions import (
     analyze_contributions,
 )
 from git_contribution_analyzer.application.use_cases.assess_work import assess_work
+from git_contribution_analyzer.application.use_cases.index_repository import index_repository
+from git_contribution_analyzer.application.use_cases.init_project import init_project
+from git_contribution_analyzer.application.use_cases.map_identity import map_identity
 from git_contribution_analyzer.domain.models.analysis import AnalysisFilters
 from git_contribution_analyzer.domain.models.recap import (
     RecapItemEntry,
@@ -137,14 +145,45 @@ def extract_repo_recap_slice(
     )
 
 
+def _confirm_exact_email_identity_if_needed(repo_root: Path, selector: str) -> None:
+    """仅对精确邮箱匹配的单一未确认 HUMAN 身份做 1 对 1 自确认, 绝不自动合并模糊身份."""
+    if "@" not in selector:
+        return
+    layout = WorkspaceLayout.for_repository(repo_root)
+    if not layout.database.is_file():
+        return
+    store = SqliteAnalysisStore(layout.database, str(repo_root))
+    target = selector.strip().lower()
+    matches = [
+        person
+        for person in store.list_people_for_analysis()
+        if bool(person.get("active", True))
+        and str(person.get("kind", "")) == "HUMAN"
+        and str(person.get("email") or "").strip().lower() == target
+    ]
+    if len(matches) != 1 or bool(matches[0].get("confirmed")):
+        return
+    person = matches[0]
+    email = str(person["email"])
+    name = str(person["name"])
+    map_identity(
+        repo_root,
+        name=name,
+        email=email,
+        person_name=name,
+        person_email=email,
+    )
+
+
 def generate_recap(
     path: Path,
     *,
-    person_selector: str,
+    person_selector: str | None = None,
     window: str | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
     branch: str | None = None,
+    auto_sync: bool = False,
     reference_now: datetime | None = None,
     progress: ProgressReporter | None = None,
     cancellation: CancellationToken | None = None,
@@ -163,6 +202,30 @@ def generate_recap(
     repository = discover_repository(path)
     repo_key = repository.root.name
 
+    if auto_sync:
+        layout = WorkspaceLayout.for_repository(repository.root)
+        if not layout.database.is_file():
+            init_project(
+                repository.root,
+                progress=active_progress,
+                cancellation=active_cancellation,
+            )
+        else:
+            index_repository(
+                repository.root,
+                full_rebuild=False,
+                progress=active_progress,
+                cancellation=active_cancellation,
+            )
+
+    resolved_selector = (
+        person_selector.strip()
+        if person_selector and person_selector.strip()
+        else resolve_repo_default_person(repository.root)
+    )
+    if auto_sync:
+        _confirm_exact_email_identity_if_needed(repository.root, resolved_selector)
+
     current_filters = AnalysisFilters(
         since=recap_window.since,
         until=recap_window.until,
@@ -176,13 +239,13 @@ def generate_recap(
 
     current_analysis = analyze_contributions(
         repository.root,
-        person_selector=person_selector,
+        person_selector=resolved_selector,
         filters=current_filters,
         llm_provider=None,
     )
     current_assessment = assess_work(
         repository.root,
-        person_selectors=(person_selector,),
+        person_selectors=(resolved_selector,),
         filters=current_filters,
         llm_provider=None,
         progress=active_progress,
@@ -198,13 +261,13 @@ def generate_recap(
     active_cancellation.raise_if_cancelled()
     prev_analysis = analyze_contributions(
         repository.root,
-        person_selector=person_selector,
+        person_selector=resolved_selector,
         filters=previous_filters,
         llm_provider=None,
     )
     prev_assessment = assess_work(
         repository.root,
-        person_selectors=(person_selector,),
+        person_selectors=(resolved_selector,),
         filters=previous_filters,
         llm_provider=None,
         progress=active_progress,

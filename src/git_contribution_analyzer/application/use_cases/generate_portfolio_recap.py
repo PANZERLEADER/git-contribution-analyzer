@@ -15,6 +15,9 @@ from git_contribution_analyzer.application.ports.progress import (
     NullProgressReporter,
     ProgressReporter,
 )
+from git_contribution_analyzer.application.services.default_person import (
+    resolve_portfolio_default_person,
+)
 from git_contribution_analyzer.application.use_cases.analyze_contributions import (
     analyze_contributions,
 )
@@ -78,7 +81,7 @@ def _collect_window_slice(
 def generate_portfolio_recap(
     portfolio_dir: Path,
     *,
-    person_selector: str,
+    person_selector: str | None = None,
     window: str | None = None,
     since: datetime | None = None,
     until: datetime | None = None,
@@ -103,7 +106,12 @@ def generate_portfolio_recap(
 
     store = FilePortfolioStore(portfolio_dir)
     manifest = store.load_manifest()
-    identity = resolve_portfolio_identity(person_selector, manifest.identities)
+    resolved_selector = (
+        person_selector.strip()
+        if person_selector and person_selector.strip()
+        else resolve_portfolio_default_person(portfolio_dir)
+    )
+    identity = resolve_portfolio_identity(resolved_selector, manifest.identities)
 
     if refresh:
         sync_portfolio(
