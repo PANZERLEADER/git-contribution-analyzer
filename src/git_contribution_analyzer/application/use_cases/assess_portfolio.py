@@ -144,17 +144,14 @@ def _collect_repo_observation(
     if commits_total == 0:
         return _zero_observation(repo_key, group, branch, indexed_head)
 
-    commit_hashes = tuple(
-        str(commit_hash)
-        for item in analysis.get("contributionItems", [])
-        for commit_hash in item.get("commitHashes", [])
-    )
     layout = WorkspaceLayout.for_repository(repo_path)
     analysis_store = SqliteAnalysisStore(layout.database, str(repo_path.resolve()))
     person_id = str(analysis["person"]["id"])
+    loaded_commits = analysis_store.load_commits(person_id, filters)
+    all_commit_hashes = tuple(commit.hash for commit in loaded_commits)
     commits_by_email = analysis_store.count_commits_by_email(
         person_id,
-        commit_hashes=commit_hashes or None,
+        commit_hashes=all_commit_hashes or None,
     )
     if not commits_by_email:
         commits_by_email = {identity.canonical_email.lower(): commits_total}
