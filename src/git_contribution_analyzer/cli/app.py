@@ -61,6 +61,7 @@ from git_contribution_analyzer.application.use_cases.test_provider import test_p
 from git_contribution_analyzer.application.use_cases.uninit_project import uninit_project
 from git_contribution_analyzer.cli.exit_codes import ExitCode
 from git_contribution_analyzer.cli.output import emit_human, emit_json
+from git_contribution_analyzer.cli.portfolio_commands import portfolio_app
 from git_contribution_analyzer.domain.errors import (
     ConfigurationError,
     IdentityResolutionError,
@@ -87,6 +88,7 @@ app.add_typer(identities_app, name="identities")
 app.add_typer(runs_app, name="runs")
 app.add_typer(providers_app, name="providers")
 app.add_typer(structural_app, name="structural")
+app.add_typer(portfolio_app, name="portfolio")
 BOUNDARY_HELP = "Inclusive ISO date/time; values without an offset use the system time zone."
 
 

@@ -1,0 +1,361 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+
+from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
+from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
+    render_portfolio_resume_markdown,
+    render_portfolio_summary_markdown,
+)
+from git_contribution_analyzer.application.dto.results import CommandEnvelope
+from git_contribution_analyzer.application.services.time_boundaries import parse_boundaries
+from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
+from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
+    generate_portfolio_resume,
+)
+from git_contribution_analyzer.application.use_cases.get_portfolio_status import (
+    get_portfolio_status,
+)
+from git_contribution_analyzer.application.use_cases.init_portfolio import init_portfolio
+from git_contribution_analyzer.application.use_cases.sync_portfolio import sync_portfolio
+from git_contribution_analyzer.application.use_cases.verify_portfolio import verify_portfolio
+from git_contribution_analyzer.cli.exit_codes import ExitCode
+from git_contribution_analyzer.cli.output import emit_human, emit_json
+from git_contribution_analyzer.domain.errors import (
+    ConfigurationError,
+    GcaError,
+    IdentityResolutionError,
+    NotARepositoryError,
+    ReportError,
+    WorkspaceError,
+)
+from git_contribution_analyzer.domain.models.analysis import AnalysisFilters
+
+portfolio_app = typer.Typer(
+    help="Manage, aggregate, verify and summarize multi-repository GCA portfolios.",
+    no_args_is_help=True,
+)
+BOUNDARY_HELP = "Inclusive ISO date/time; values without an offset use the system time zone."
+JSON_HELP = "Emit versioned JSON output."
+
+
+def _envelope(command: str, data: dict[str, Any], *, success: bool = True) -> CommandEnvelope:
+    return CommandEnvelope(command=command, success=success, data=data)
+
+
+def _exit_for_portfolio_error(error: Exception) -> None:
+    if isinstance(error, NotARepositoryError):
+        emit_human(f"Error: {error}")
+        raise typer.Exit(code=ExitCode.NOT_A_REPOSITORY) from error
+    if isinstance(error, (WorkspaceError, ConfigurationError)):
+        emit_human(f"Error: {error}")
+        raise typer.Exit(code=ExitCode.WORKSPACE_ERROR) from error
+    if isinstance(error, IdentityResolutionError):
+        emit_human(f"Error: {error}")
+        raise typer.Exit(code=ExitCode.IDENTITY_AMBIGUOUS) from error
+    if isinstance(error, ReportError):
+        emit_human(f"Error: {error}")
+        raise typer.Exit(code=ExitCode.REPORT_ERROR) from error
+    emit_human(f"Error: {error}")
+    raise typer.Exit(code=ExitCode.INTERNAL_ERROR) from error
+
+
+@portfolio_app.command("init")
+def portfolio_init_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    name: Annotated[str | None, typer.Option("--name", help="Portfolio name.")] = None,
+    scan_root: Annotated[
+        list[Path] | None,
+        typer.Option("--scan-root", help="Repeatable local root directory to scan for Git repos."),
+    ] = None,
+    group: Annotated[
+        str,
+        typer.Option("--group", help="Default group name for discovered repositories."),
+    ] = "default",
+    exclude: Annotated[
+        list[str] | None,
+        typer.Option("--exclude", help="Repeatable glob patterns to exclude during discovery."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Initialize a `.gca-portfolio/` workspace and `portfolio.yml` manifest."""
+    try:
+        result = init_portfolio(
+            path,
+            name=name,
+            scan_roots=tuple(scan_root or ()),
+            group_name=group,
+            exclude_patterns=tuple(exclude or ()),
+        )
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio init", result))
+        return
+    emit_human(
+        f"Initialized portfolio '{result['portfolioName']}' with "
+        f"{result['discoveredRepositories']} discovered repositories."
+    )
+
+
+@portfolio_app.command("status")
+def portfolio_status_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Inspect member repository initialization, index health, and persisted runs."""
+    try:
+        result = get_portfolio_status(path)
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio status", result))
+        return
+    emit_human(
+        f"Portfolio: {result['portfolioName']} | "
+        f"Initialized: {result['initializedRepositories']}/{result['totalRepositories']} | "
+        f"Missing: {result['missingRepositories']} | Runs: {result['runs']}"
+    )
+
+
+@portfolio_app.command("sync")
+def portfolio_sync_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    full_rebuild: Annotated[
+        bool,
+        typer.Option("--full-rebuild", help="Rebuild each member repository index from scratch."),
+    ] = False,
+    fail_fast: Annotated[
+        bool,
+        typer.Option("--fail-fast", help="Stop immediately on the first failing repository."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Initialize or sync all member repositories and apply portfolio identity rules."""
+    try:
+        result = sync_portfolio(
+            path,
+            full_rebuild=full_rebuild,
+            continue_on_error=not fail_fast,
+        )
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio sync", result))
+        return
+    emit_human(
+        f"Portfolio sync {result['status']}: "
+        f"{result['syncedRepositories']}/{result['totalRepositories']} synced, "
+        f"{result['failedRepositories']} failed."
+    )
+
+
+@portfolio_app.command("assess")
+def portfolio_assess_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option("--person", help="Target person name or email configured in the portfolio."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    refresh: Annotated[
+        bool,
+        typer.Option("--refresh", help="Sync member repositories before aggregating."),
+    ] = False,
+    fail_fast: Annotated[
+        bool,
+        typer.Option("--fail-fast", help="Stop immediately on the first failing repository."),
+    ] = False,
+    no_llm: Annotated[
+        bool,
+        typer.Option("--no-llm", help="Run strictly offline deterministic aggregation."),
+    ] = True,
+    report_format: Annotated[
+        str,
+        typer.Option("--format", help="Output file format when --output is given: json|markdown."),
+    ] = "json",
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered summary report."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Aggregate deterministic contribution and assessment summaries across repositories."""
+    _ = no_llm
+    try:
+        if not person:
+            raise ConfigurationError("--person is required")
+        since_dt, until_dt = parse_boundaries(since, until)
+        filters = AnalysisFilters(since=since_dt, until=until_dt)
+        result = assess_portfolio(
+            path,
+            person_selector=person,
+            filters=filters,
+            refresh=refresh,
+            continue_on_error=not fail_fast,
+        )
+        if output is not None:
+            fmt = report_format.lower()
+            if fmt == "json":
+                rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
+            elif fmt == "markdown":
+                rendered = render_portfolio_summary_markdown(result["report"])
+            else:
+                raise ConfigurationError(f"Unsupported format: {report_format}")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered, encoding="utf-8", newline="\n")
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio assess", result))
+        return
+    totals = result["report"]["totals"]
+    scope = result["report"]["scope"]
+    emit_human(
+        f"Portfolio assess {result['status']} (run {result['runId']}): "
+        f"{scope['matchedRepositories']}/{scope['discoveredRepositories']} repos matched, "
+        f"{totals['commits']} commits ({totals['deliveredCommits']} delivered)."
+    )
+
+
+@portfolio_app.command("resume")
+def portfolio_resume_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option("--person", help="Target person name or email configured in the portfolio."),
+    ] = None,
+    target_role: Annotated[str, typer.Option("--target-role", help="Target role title.")] = "",
+    language: Annotated[
+        str,
+        typer.Option("--language", help="Resume language: zh-CN|en-US."),
+    ] = "zh-CN",
+    style: Annotated[
+        str,
+        typer.Option("--style", help="Resume style: concise|star|xyz."),
+    ] = "star",
+    max_bullets_per_group: Annotated[
+        int,
+        typer.Option("--max-bullets-per-group", help="Maximum bullets per project group (1-20)."),
+    ] = 6,
+    include_pending: Annotated[
+        bool,
+        typer.Option("--include-pending", help="Include AUTHORED_ONLY pending bullets."),
+    ] = False,
+    outcomes_file: Annotated[
+        Path | None,
+        typer.Option("--outcomes", help="Optional verified outcomes YAML file."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    refresh: Annotated[
+        bool,
+        typer.Option("--refresh", help="Sync member repositories before generating resume."),
+    ] = False,
+    no_llm: Annotated[
+        bool,
+        typer.Option("--no-llm", help="Run strictly offline deterministic resume template."),
+    ] = True,
+    report_format: Annotated[
+        str,
+        typer.Option("--format", help="Output file format when --output is given: json|markdown."),
+    ] = "markdown",
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered portfolio resume."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Generate a deterministic cross-project resume with `<repoKey>:EV-xxx` citations."""
+    _ = no_llm
+    try:
+        if not person:
+            raise ConfigurationError("--person is required")
+        since_dt, until_dt = parse_boundaries(since, until)
+        filters = AnalysisFilters(since=since_dt, until=until_dt)
+        outcomes = load_verified_outcomes(outcomes_file) if outcomes_file is not None else ()
+        result = generate_portfolio_resume(
+            path,
+            person_selector=person,
+            filters=filters,
+            target_role=target_role,
+            language=language,
+            style=style,
+            max_bullets_per_group=max_bullets_per_group,
+            include_pending=include_pending,
+            outcomes=outcomes,
+            refresh=refresh,
+        )
+        if output is not None:
+            fmt = report_format.lower()
+            if fmt == "json":
+                rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
+            elif fmt == "markdown":
+                rendered = render_portfolio_resume_markdown(result["report"])
+            else:
+                raise ConfigurationError(f"Unsupported format: {report_format}")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered, encoding="utf-8", newline="\n")
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio resume", result))
+        return
+    groups = result["report"]["projectGroups"]
+    bullet_count = sum(len(g["bullets"]) for g in groups)
+    emit_human(
+        f"Portfolio resume {result['status']} (run {result['runId']}): "
+        f"{len(groups)} groups, {bullet_count} evidence-backed bullets."
+    )
+
+
+@portfolio_app.command("verify")
+def portfolio_verify_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    run: Annotated[
+        str,
+        typer.Option("--run", help="Persisted portfolio run ID or 'latest'."),
+    ] = "latest",
+    resume_file: Annotated[
+        Path | None,
+        typer.Option("--resume-file", help="Markdown resume file to verify EV references."),
+    ] = None,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Verify persisted portfolio accounting invariants and `<repoKey>:EV-xxx` citations."""
+    try:
+        result = verify_portfolio(
+            path,
+            run_id=run,
+            resume_markdown_path=resume_file,
+        )
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio verify", result, success=bool(result["ok"])))
+    else:
+        verdict = "OK" if result["ok"] else "FAILED"
+        emit_human(
+            f"Portfolio verify {verdict}: checked {result['checkedRepositories']} repos, "
+            f"{result['checkedEvidenceReferences']} evidence refs, "
+            f"{len(result['issues'])} issues."
+        )
+    if not result["ok"]:
+        raise typer.Exit(code=ExitCode.REPORT_ERROR)
