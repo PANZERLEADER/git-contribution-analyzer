@@ -164,23 +164,73 @@ def test_should_not_publish_real_identity_or_machine_paths_in_documentation() ->
         ROOT / "README.md",
         ROOT / "README.zh-CN.md",
         ROOT / "CHANGELOG.md",
+        ROOT / "CONTRIBUTING.md",
         ROOT / "SECURITY.md",
+        ROOT / "AGENTS.md",
+        ROOT / "CLAUDE.md",
+        ROOT / "GEMINI.md",
+        ROOT / ".github/copilot-instructions.md",
+        *(ROOT / ".cursor/rules").glob("*.mdc"),
+        *(ROOT / ".agents/skills").glob("*/SKILL.md"),
         *(ROOT / "doc").rglob("*.md"),
     ]
-    email_pattern = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-    machine_path_pattern = re.compile(r"\b[A-Za-z]:\\(?:Users|CodeWorkspace)\\", re.IGNORECASE)
+    email_pattern = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+    safe_domains = {
+        "example.com",
+        "example.org",
+        "example.net",
+        "users.noreply.github.com",
+    }
+    machine_path_patterns = (
+        re.compile(
+            r"\b[A-Za-z]:[\\/](?:Users|[A-Za-z0-9._-]*Workspace|Documents|Desktop)[\\/]",
+            re.IGNORECASE,
+        ),
+        re.compile(r"(?<![A-Za-z0-9_])/(?:Users|home)/[A-Za-z0-9._-]+/"),
+    )
 
     private_emails: list[tuple[Path, str]] = []
     private_paths: list[Path] = []
     for document in documents:
+        if not document.is_file():
+            continue
         content = document.read_text(encoding="utf-8")
         private_emails.extend(
-            (document.relative_to(ROOT), email)
-            for email in email_pattern.findall(content)
-            if not email.casefold().endswith("@example.com")
+            (document.relative_to(ROOT), match.group(0))
+            for match in email_pattern.finditer(content)
+            if match.group(1).casefold() not in safe_domains
         )
-        if machine_path_pattern.search(content):
+        if any(pattern.search(content) for pattern in machine_path_patterns):
             private_paths.append(document.relative_to(ROOT))
 
     assert private_emails == []
     assert private_paths == []
+
+
+def test_should_maintain_single_source_multi_platform_agent_rules() -> None:
+    agents = ROOT / "AGENTS.md"
+    assert agents.is_file()
+    agents_bytes = agents.read_bytes()
+    assert len(agents_bytes) <= 24_000
+    assert not agents_bytes.decode("utf-8").startswith("---")
+
+    bridges = (
+        "CLAUDE.md",
+        "GEMINI.md",
+        ".cursor/rules/project-rules.mdc",
+        ".github/copilot-instructions.md",
+    )
+    for rel in bridges:
+        bridge = ROOT / rel
+        assert bridge.is_file(), f"Missing bridge file: {rel}"
+        raw = bridge.read_bytes()
+        assert len(raw) <= 1_500, f"Bridge file too large (possible rule duplication): {rel}"
+        assert "AGENTS.md" in raw.decode("utf-8"), f"Bridge file must reference AGENTS.md: {rel}"
+
+    skill_files = sorted((ROOT / ".agents/skills").glob("*/SKILL.md"))
+    assert len(skill_files) >= 2
+    for skill_file in skill_files:
+        text = skill_file.read_text(encoding="utf-8")
+        assert text.startswith("---\n")
+        assert f"name: {skill_file.parent.name}" in text
+        assert "description:" in text

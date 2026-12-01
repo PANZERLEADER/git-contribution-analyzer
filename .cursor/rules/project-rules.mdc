@@ -1,0 +1,12 @@
+---
+description: git-contribution-analyzer 跨平台项目规则桥接，指向根目录 AGENTS.md 与 .agents/skills/
+alwaysApply: true
+---
+
+# Cursor 项目规则桥接
+
+本仓库以根目录 `AGENTS.md` 作为跨平台唯一事实源（Single Source of Truth）。
+
+在执行任何代码修改、测试、重构、文档更新或提交前，请先阅读并严格遵守根目录 `AGENTS.md` 的架构边界、隐私红线与验证命令；处理专项流程时按需加载 `.agents/skills/` 中的 `SKILL.md`。
+
+> 请勿在本文件中复制规则正文，所有项目级规则统一维护于 `AGENTS.md`。
