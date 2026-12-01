@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import sys
 from pathlib import Path
@@ -7,6 +8,14 @@ from typing import TextIO
 
 from git_contribution_analyzer.adapters.mcp.protocol import McpProtocolHandler
 from git_contribution_analyzer.adapters.mcp.tools import WorkspaceSandbox, build_readonly_tools
+
+
+def _configure_utf8_stdio(in_stream: TextIO, out_stream: TextIO) -> None:
+    """MCP stdio 协议要求 UTF-8 与 LF 分隔, 避免非 UTF-8 宿主机代码页 (如 cp1252) 崩溃."""
+    if isinstance(in_stream, io.TextIOWrapper):
+        in_stream.reconfigure(encoding="utf-8")
+    if isinstance(out_stream, io.TextIOWrapper):
+        out_stream.reconfigure(encoding="utf-8", newline="\n")
 
 
 def run_stdio_server(
@@ -18,6 +27,8 @@ def run_stdio_server(
     """运行纯标准库 newline-delimited JSON-RPC 2.0 stdio MCP Server."""
     in_stream = stdin if stdin is not None else sys.stdin
     out_stream = stdout if stdout is not None else sys.stdout
+    if stdin is None or stdout is None:
+        _configure_utf8_stdio(in_stream, out_stream)
 
     sandbox = WorkspaceSandbox(allowed_roots)
     handler = McpProtocolHandler(build_readonly_tools(sandbox))
