@@ -1,5 +1,10 @@
 # Git Contribution Analyzer
 
+[![PyPI version](https://img.shields.io/pypi/v/git-contribution-analyzer.svg)](https://pypi.org/project/git-contribution-analyzer/)
+[![Python versions](https://img.shields.io/pypi/pyversions/git-contribution-analyzer.svg)](https://pypi.org/project/git-contribution-analyzer/)
+[![CI](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 [简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
 ![GCA 0.8.0 Overview](doc/assets/gca-overview-card.svg)
@@ -50,7 +55,9 @@ The **0.8.0** release completes the daily-to-annual developer memory loop and AI
 
 ## 10-Second Quick Start
 
-```powershell
+Works out of the box on macOS, Linux, and Windows (output language auto-detects your system locale; pass `--language en-US` or `--language zh-CN` to override):
+
+```bash
 # Run ephemerally in ANY local Git repo (auto-detects git user.email, auto-indexes .gca, opens HTML)
 uvx --from git-contribution-analyzer gca recap --open
 
@@ -60,8 +67,7 @@ gca recap --window today
 gca recap --window 7d --open
 
 # Record a verified metric linked to Git evidence and export an annual Brag Document
-gca outcome add --text "Cut checkout P95 latency from 420ms to 180ms" `
-  --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
+gca outcome add --text "Cut checkout P95 latency from 420ms to 180ms" --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
 gca brag --year 2026 --open
 
 # Preview or install read-only MCP 2.0 config for Antigravity / Codex / Claude / Cursor
@@ -398,6 +404,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
 - [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
 - [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [0.8.1 release](doc/releases/0.8.1.md)
 - [0.8.0 release](doc/releases/0.8.0.md)
 - [0.7.0 release](doc/releases/0.7.0.md)
 - [0.6.1 release](doc/releases/0.6.1.md)

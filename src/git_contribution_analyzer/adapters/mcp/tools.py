@@ -13,6 +13,9 @@ from git_contribution_analyzer.adapters.reporting.resume_markdown import render_
 from git_contribution_analyzer.adapters.storage.sqlite.analysis import SqliteAnalysisStore
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.portfolio_workspace import FilePortfolioStore
+from git_contribution_analyzer.application.services.default_language import (
+    resolve_output_language,
+)
 from git_contribution_analyzer.application.services.default_person import (
     resolve_portfolio_default_person,
     resolve_repo_default_person,
@@ -345,7 +348,7 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
             _optional_str(args, "since"),
             _optional_str(args, "until"),
         )
-        language = _optional_str(args, "language") or "zh-CN"
+        language = resolve_output_language(_optional_str(args, "language"))
 
         if _is_portfolio_dir(target_dir):
             res = generate_portfolio_recap(
@@ -383,7 +386,7 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
         )
         person = _resolve_target_person(target_dir, _optional_str(args, "person"))
         target_role = _optional_str(args, "targetRole") or ""
-        language = _optional_str(args, "language") or "zh-CN"
+        language = resolve_output_language(_optional_str(args, "language"))
         style = _optional_str(args, "style") or "star"
         max_bullets = args.get("maxBulletsPerGroup", 6)
         if not isinstance(max_bullets, int) or max_bullets < 1 or max_bullets > 20:

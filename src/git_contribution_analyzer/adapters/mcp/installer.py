@@ -50,8 +50,17 @@ def default_config_path(target: str, *, home_dir: Path | None = None) -> Path:
     raise ConfigurationError(f"Unsupported agent target {target!r}; expected one of: {supported}")
 
 
-def _build_args(workspaces: tuple[Path, ...]) -> list[str]:
-    args = ["serve", "--mcp"]
+def _is_uvx_command(command: str) -> bool:
+    name = Path(command.strip()).name.lower()
+    return name in {"uvx", "uvx.exe"}
+
+
+def _build_args(command: str, workspaces: tuple[Path, ...]) -> list[str]:
+    args: list[str] = (
+        ["--from", "git-contribution-analyzer", "gca", "serve", "--mcp"]
+        if _is_uvx_command(command)
+        else ["serve", "--mcp"]
+    )
     for ws in workspaces:
         args.extend(["--workspace", str(ws)])
     return args
@@ -137,7 +146,7 @@ def install_agent_mcp_config(
         if config_path is not None
         else default_config_path(key, home_dir=home_dir)
     )
-    args = _build_args(resolved_workspaces)
+    args = _build_args(command, resolved_workspaces)
     is_toml = key == "codex"
     snippet = (
         _render_toml_snippet(command, args)

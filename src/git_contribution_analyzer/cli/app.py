@@ -31,6 +31,9 @@ from git_contribution_analyzer.adapters.workspace.config import load_config
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.ranking_config import load_ranking_config
 from git_contribution_analyzer.application.dto.results import CommandEnvelope
+from git_contribution_analyzer.application.services.default_language import (
+    resolve_output_language,
+)
 from git_contribution_analyzer.application.services.time_boundaries import (
     parse_boundaries,
     parse_boundary,
@@ -454,7 +457,13 @@ def resume_command(
     release: Annotated[str | None, typer.Option("--release", help="Release tag.")] = None,
     scope: Annotated[str | None, typer.Option("--scope", help="Repository path prefix.")] = None,
     target_role: Annotated[str, typer.Option("--target-role", help="Target role context.")] = "",
-    language: Annotated[str, typer.Option("--language", help="zh-CN or en-US.")] = "zh-CN",
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="zh-CN or en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
     style: Annotated[str, typer.Option("--style", help="concise, star, or xyz.")] = "concise",
     max_bullets: Annotated[int, typer.Option("--max-bullets", min=1, max=20)] = 6,
     include_pending: Annotated[
@@ -500,7 +509,7 @@ def resume_command(
                 system_timezone=_uses_system_timezone(since, until),
             ),
             target_role=target_role,
-            language=language,
+            language=resolve_output_language(language),
             style=style,
             max_bullets=max_bullets,
             include_pending=include_pending,
@@ -994,9 +1003,12 @@ def recap_command(
         ),
     ] = True,
     language: Annotated[
-        str,
-        typer.Option("--language", help="Markdown/HTML language: zh-CN|en-US."),
-    ] = "zh-CN",
+        str | None,
+        typer.Option(
+            "--language",
+            help="Markdown/HTML language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
     report_format: Annotated[
         str | None,
         typer.Option("--format", help="Output format: markdown|json|html."),
@@ -1033,12 +1045,13 @@ def recap_command(
             branch=branch,
             auto_sync=auto_sync,
         )
+        resolved_language = resolve_output_language(language)
         if fmt == "json":
             rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
-            rendered = render_recap_markdown(data["report"], language=language)
+            rendered = render_recap_markdown(data["report"], language=resolved_language)
         else:
-            rendered = render_html_report(data["report"], language=language)
+            rendered = render_html_report(data["report"], language=resolved_language)
 
         resolved_output = output
         if open_browser and resolved_output is None:
@@ -1329,9 +1342,12 @@ def brag_command(
         ),
     ] = True,
     language: Annotated[
-        str,
-        typer.Option("--language", help="Output language: zh-CN|en-US."),
-    ] = "zh-CN",
+        str | None,
+        typer.Option(
+            "--language",
+            help="Output language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
     report_format: Annotated[
         str | None,
         typer.Option("--format", help="Output format: markdown|json|html."),
@@ -1367,12 +1383,13 @@ def brag_command(
             outcomes_file=outcomes_file,
             auto_sync=auto_sync,
         )
+        resolved_language = resolve_output_language(language)
         if fmt == "json":
             rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
-            rendered = render_brag_markdown(data["report"], language=language)
+            rendered = render_brag_markdown(data["report"], language=resolved_language)
         else:
-            rendered = render_html_report(data["report"], language=language)
+            rendered = render_html_report(data["report"], language=resolved_language)
 
         resolved_output = output
         if open_browser and resolved_output is None:

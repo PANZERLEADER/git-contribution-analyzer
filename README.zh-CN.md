@@ -1,5 +1,10 @@
 # Git 贡献分析器
 
+[![PyPI version](https://img.shields.io/pypi/v/git-contribution-analyzer.svg)](https://pypi.org/project/git-contribution-analyzer/)
+[![Python versions](https://img.shields.io/pypi/pyversions/git-contribution-analyzer.svg)](https://pypi.org/project/git-contribution-analyzer/)
+[![CI](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 [English](README.md) | [在线交互式 HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [安装指南](doc/zh-CN/installation.md) | [MCP 2.0 指南](doc/zh-CN/mcp-guide.md) | [版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
 ![GCA 0.8.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
@@ -43,7 +48,9 @@ GCA **0.8.0** 打通了“10 秒零摩擦上手 -> 日常复盘沉淀 -> 年度�
 
 ## 10 秒零摩擦上手
 
-```powershell
+全平台（macOS / Linux / Windows）直接复制执行，默认输出语言会自动跟随系统 locale（也可通过 `--language zh-CN` / `--language en-US` 或 `GCA_LANGUAGE` 显式指定）：
+
+```bash
 # 在任意本地 Git 仓库直接体验（自动读 git user.email、自动索引 .gca 并打开交互式 HTML）
 uvx --from git-contribution-analyzer gca recap --open
 
@@ -53,8 +60,7 @@ gca recap --window today
 gca recap --window 7d --open
 
 # 随手记录一条绑定 Git 证据的真实线上收益，年底一键生成 Brag Document
-gca outcome add --text "结账接口 P95 延迟从 420ms 降至 180ms" `
-  --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
+gca outcome add --text "结账接口 P95 延迟从 420ms 降至 180ms" --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
 gca brag --year 2026 --open
 
 # 预览或一键写入 Antigravity / Codex / Claude / Cursor 的只读 MCP 2.0 配置
@@ -346,6 +352,7 @@ delivery 的 dense ranking；只有提供 `--ranking-config` YAML 时才生成 c
 - [LLM Provider 指南](doc/zh-CN/provider-guide.md)
 - [黄金数据集](doc/zh-CN/golden-dataset.md)
 - [开源项目 Spotlight GitHub Actions 模板](doc/zh-CN/github-actions-spotlight.md)
+- [0.8.1 发布说明](doc/zh-CN/release-0.8.1.md)
 - [0.8.0 发布说明](doc/zh-CN/release-0.8.0.md)
 - [0.7.0 发布说明](doc/zh-CN/release-0.7.0.md)
 - [0.6.1 发布说明](doc/zh-CN/release-0.6.1.md)

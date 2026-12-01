@@ -315,6 +315,8 @@ def test_portfolio_recap_cli_and_error_tolerance(tmp_path: Path) -> None:
             "--until",
             "2026-02-28",
             "--refresh",
+            "--language",
+            "zh-CN",
             "--output",
             str(md_out),
             "--json",

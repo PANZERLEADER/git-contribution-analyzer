@@ -275,7 +275,8 @@ def test_install_agent_dry_run_and_apply_for_json_and_toml(tmp_path: Path) -> No
     assert "[mcp_servers.gca]" in content_1
 
     # Re-apply replaces existing [mcp_servers.gca] section without duplication
-    install_agent_mcp_config(
+    # and injects `--from git-contribution-analyzer gca` when command is uvx
+    uvx_toml = install_agent_mcp_config(
         target="codex",
         workspaces=(ws,),
         command="uvx",
@@ -285,6 +286,25 @@ def test_install_agent_dry_run_and_apply_for_json_and_toml(tmp_path: Path) -> No
     content_2 = cfg_toml.read_text(encoding="utf-8")
     assert content_2.count("[mcp_servers.gca]") == 1
     assert 'command = "uvx"' in content_2
+    assert '"--from", "git-contribution-analyzer", "gca", "serve", "--mcp"' in content_2
+    assert '"--from", "git-contribution-analyzer", "gca", "serve", "--mcp"' in uvx_toml.snippet
+
+    uvx_json = install_agent_mcp_config(
+        target="cursor",
+        workspaces=(ws,),
+        command="uvx.exe",
+        config_path=tmp_path / "cursor-uvx.json",
+        apply=False,
+    )
+    uvx_parsed = json.loads(uvx_json.snippet)
+    assert uvx_parsed["mcpServers"]["gca"]["command"] == "uvx.exe"
+    assert uvx_parsed["mcpServers"]["gca"]["args"][:5] == [
+        "--from",
+        "git-contribution-analyzer",
+        "gca",
+        "serve",
+        "--mcp",
+    ]
 
     # 3. CLI install-agent & serve validation
     res_dry = runner.invoke(

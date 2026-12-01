@@ -21,6 +21,9 @@ from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
 )
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.application.dto.results import CommandEnvelope
+from git_contribution_analyzer.application.services.default_language import (
+    resolve_output_language,
+)
 from git_contribution_analyzer.application.services.time_boundaries import parse_boundaries
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
 from git_contribution_analyzer.application.use_cases.generate_brag import generate_portfolio_brag
@@ -278,9 +281,12 @@ def portfolio_resume_command(
     ] = None,
     target_role: Annotated[str, typer.Option("--target-role", help="Target role title.")] = "",
     language: Annotated[
-        str,
-        typer.Option("--language", help="Resume language: zh-CN|en-US."),
-    ] = "zh-CN",
+        str | None,
+        typer.Option(
+            "--language",
+            help="Resume language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
     style: Annotated[
         str,
         typer.Option("--style", help="Resume style: concise|star|xyz."),
@@ -340,12 +346,13 @@ def portfolio_resume_command(
             outcomes = load_outcomes_if_exists(default_outcomes_path(path))
         else:
             outcomes = ()
+        resolved_language = resolve_output_language(language)
         result = generate_portfolio_resume(
             path,
             person_selector=person,
             filters=filters,
             target_role=target_role,
-            language=language,
+            language=resolved_language,
             style=style,
             max_bullets_per_group=max_bullets_per_group,
             include_pending=include_pending,
@@ -359,7 +366,7 @@ def portfolio_resume_command(
             elif fmt == "markdown":
                 rendered = render_portfolio_resume_markdown(result["report"])
             elif fmt == "html":
-                rendered = render_html_report(result["report"], language=language)
+                rendered = render_html_report(result["report"], language=resolved_language)
             else:
                 raise ConfigurationError(f"Unsupported format: {report_format}")
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -415,9 +422,12 @@ def portfolio_recap_command(
         typer.Option("--refresh", help="Sync member repositories before generating recap."),
     ] = False,
     language: Annotated[
-        str,
-        typer.Option("--language", help="Markdown/HTML language: zh-CN|en-US."),
-    ] = "zh-CN",
+        str | None,
+        typer.Option(
+            "--language",
+            help="Markdown/HTML language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
     report_format: Annotated[
         str | None,
         typer.Option("--format", help="Output format: markdown|json|html."),
@@ -453,12 +463,13 @@ def portfolio_recap_command(
             until=until_dt,
             refresh=refresh,
         )
+        resolved_language = resolve_output_language(language)
         if fmt == "json":
             rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
-            rendered = render_recap_markdown(result["report"], language=language)
+            rendered = render_recap_markdown(result["report"], language=resolved_language)
         else:
-            rendered = render_html_report(result["report"], language=language)
+            rendered = render_html_report(result["report"], language=resolved_language)
 
         resolved_output = output
         if open_browser and resolved_output is None:
@@ -518,9 +529,12 @@ def portfolio_brag_command(
         typer.Option("--refresh", help="Sync member repositories before generating brag doc."),
     ] = False,
     language: Annotated[
-        str,
-        typer.Option("--language", help="Output language: zh-CN|en-US."),
-    ] = "zh-CN",
+        str | None,
+        typer.Option(
+            "--language",
+            help="Output language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
     report_format: Annotated[
         str | None,
         typer.Option("--format", help="Output format: markdown|json|html."),
@@ -555,12 +569,13 @@ def portfolio_brag_command(
             outcomes_file=outcomes_file,
             refresh=refresh,
         )
+        resolved_language = resolve_output_language(language)
         if fmt == "json":
             rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
-            rendered = render_brag_markdown(result["report"], language=language)
+            rendered = render_brag_markdown(result["report"], language=resolved_language)
         else:
-            rendered = render_html_report(result["report"], language=language)
+            rendered = render_html_report(result["report"], language=resolved_language)
 
         resolved_output = output
         if open_browser and resolved_output is None:

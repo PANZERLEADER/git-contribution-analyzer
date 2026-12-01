@@ -8,6 +8,7 @@ import tempfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from git_contribution_analyzer import __version__
 from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
@@ -250,7 +251,7 @@ def _render_anti_hallucination_html() -> str:
         "<code>gca_verify_citations</code> MCP tool prevent them.</p>\n"
         "<table>\n"
         "<thead><tr><th>Failure Mode</th><th>Raw LLM over <code>git log</code></th>"
-        "<th>GCA 0.8.0 Deterministic Guardrail</th></tr></thead>\n"
+        f"<th>GCA {__version__} Deterministic Guardrail</th></tr></thead>\n"
         "<tbody>\n"
         "<tr><td><strong>1. Unmerged Branch Inflation</strong></td>"
         '<td><span class="badge-bad">Hallucination</span><br>'
@@ -290,7 +291,7 @@ def _render_index_html() -> str:
         "<head>\n"
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        "<title>GCA 0.8.0 Live Interactive Demo Gallery</title>\n"
+        f"<title>GCA {__version__} Live Interactive Demo Gallery</title>\n"
         "<style>"
         ":root{--bg:#f8fafc;--surface:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#475569;"
         "--accent:#2563eb;--code-bg:#0f172a;--code-text:#e2e8f0;}"
@@ -315,13 +316,13 @@ def _render_index_html() -> str:
         "</head>\n"
         "<body>\n"
         '<section class="hero">\n'
-        '<span class="tag">GCA 0.8.0 · Offline Single-File HTML · Zero CDN</span>\n'
+        f'<span class="tag">GCA {__version__} · Offline Single-File HTML · Zero CDN</span>\n'
         "<h1 style=\"margin:6px 0 8px\">Git Contribution Analyzer — Live Demo Gallery</h1>\n"
         "<p class=\"muted\" style=\"margin:0\">Every report below is a self-contained HTML file "
         "generated from a sanitized multi-repository portfolio (zero emails, zero host paths, "
         "clickable <code>&lt;repoKey&gt;:EV-xxx</code> evidence drawer, dark/light toggle, "
         "and print-to-PDF styles).</p>\n"
-        '<div class="cmd">uvx git-contribution-analyzer recap --open</div>\n'
+        '<div class="cmd">uvx --from git-contribution-analyzer gca recap --open</div>\n'
         "</section>\n"
         '<div class="grid">\n'
         '<a class="card" href="portfolio-summary.html">'

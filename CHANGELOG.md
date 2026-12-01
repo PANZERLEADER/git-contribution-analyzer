@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-02
+
+- Add the `git-contribution-analyzer` console script alias in `pyproject.toml` alongside `gca`,
+  update the GitHub Pages Live Demo hero command to
+  `uvx --from git-contribution-analyzer gca recap --open`, and sync demo banners with `__version__`.
+- Fix `gca install-agent --command uvx` so generated JSON and TOML MCP configs automatically expand
+  args to `["--from", "git-contribution-analyzer", "gca", "serve", "--mcp", ...]`.
+- Auto-detect default output language from `GCA_LANGUAGE`, POSIX locale variables, or host system
+  locale (`zh-CN` on Chinese locales, `en-US` elsewhere) when `--language` is omitted across CLI
+  and MCP tools/prompts.
+- Rename macOS `macos-latest` standalone release artifacts from `x86_64` to `arm64`
+  (`gca-macos-arm64`, `gca-gui-macos-arm64.app.zip`) and document macOS Gatekeeper guidance.
+- Add PyPI/CI/Python/License badges and cross-platform `bash` Quick Start blocks to bilingual
+  READMEs, and refresh stale `0.7.0` mentions across guides and the Chinese documentation index.
+
 ## 0.8.0 - 2026-12-02
 
 - Add 10-second zero-friction `gca recap --open` workflow with read-only local `git config`

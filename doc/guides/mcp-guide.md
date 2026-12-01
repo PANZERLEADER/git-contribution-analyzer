@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/mcp-guide.md)
 
-GCA `0.7.0` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP)** `stdio`
+GCA `0.8.x` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
 server (`gca serve --mcp`) so AI coding agents (**Antigravity**, **Claude Code**, **OpenAI Codex**,
 and **Cursor**) can query deterministic Git contribution evidence and verify `<repoKey>:EV-xxx`
 citations locally without hallucinating metrics or reading raw source code diffs.
@@ -37,9 +37,10 @@ merged idempotently):
 gca install-agent --target antigravity --workspace ./my-portfolio --apply
 ```
 
-If you run GCA via `uvx` or a custom binary path, pass `--command`:
+If you run GCA via `uvx` or a custom binary path, pass `--command` (passing `--command uvx`
+automatically expands args to `["--from", "git-contribution-analyzer", "gca", "serve", "--mcp", ...]`):
 
-```powershell
+```bash
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 

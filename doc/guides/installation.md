@@ -41,8 +41,8 @@ uvx --from git-contribution-analyzer gca --version
 
 # Or build and install from source
 python -m build
-python -m pip install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
-pipx install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
+python -m pip install dist/git_contribution_analyzer-0.8.1-py3-none-any.whl
+pipx install dist/git_contribution_analyzer-0.8.1-py3-none-any.whl
 gca --version
 ```
 
@@ -61,7 +61,10 @@ gca doctor D:\path\to\repository --json
 The Windows executable does not require a PowerShell script execution policy exception.
 
 GUI release artifacts are named `gca-gui-windows-x86_64.exe`, `gca-gui-linux-x86_64` and
-`gca-gui-macos-x86_64.app.zip`. The macOS archive contains an application bundle.
+`gca-gui-macos-arm64.app.zip` (built on Apple Silicon `arm64`; CLI artifact: `gca-macos-arm64`).
+The macOS archive contains an unsigned application bundle — if macOS Gatekeeper blocks first launch,
+prefer `uvx` / `pipx` for the CLI or clear quarantine attributes locally via
+`xattr -cr gca-gui.app` / `xattr -d com.apple.quarantine gca-macos-arm64`.
 
 ## Upgrade
 

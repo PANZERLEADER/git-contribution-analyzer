@@ -1,4 +1,4 @@
-# MCP Registry & Directory Listing Metadata (GCA 0.8.0)
+# MCP Registry & Directory Listing Metadata (GCA 0.8.1)
 
 This file provides copy-ready metadata for submitting GCA's zero-extra-dependency read-only MCP 2.0
 server to MCP registries and community directories (Smithery, Glama, mcp.so, Awesome MCP Servers,
@@ -24,7 +24,7 @@ and `modelcontextprotocol/servers` community listings).
 {
   "name": "io.github.panzerleader/git-contribution-analyzer",
   "description": "Local-first, read-only Git contribution evidence & anti-hallucination MCP server for recaps, Brag Documents, and resumes.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "repository": {
     "url": "https://github.com/PANZERLEADER/git-contribution-analyzer",
     "source": "github"
@@ -33,7 +33,7 @@ and `modelcontextprotocol/servers` community listings).
     {
       "registryType": "pypi",
       "identifier": "git-contribution-analyzer",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "transport": {
         "type": "stdio"
       },

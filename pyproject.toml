@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "git-contribution-analyzer"
-version = "0.8.0"
+version = "0.8.1"
 description = "Evidence-backed Git contribution analysis with pluggable LLM providers."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -75,6 +75,7 @@ gui = [
 
 [project.scripts]
 gca = "git_contribution_analyzer.cli.app:main"
+git-contribution-analyzer = "git_contribution_analyzer.cli.app:main"
 gca-gui = "git_contribution_analyzer.adapters.gui.app:main"
 
 [tool.hatch.build.targets.wheel]

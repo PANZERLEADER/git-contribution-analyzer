@@ -11,6 +11,9 @@ from git_contribution_analyzer.adapters.mcp.protocol import (
 from git_contribution_analyzer.adapters.mcp.tools import WorkspaceSandbox
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.portfolio_workspace import FilePortfolioStore
+from git_contribution_analyzer.application.services.default_language import (
+    resolve_output_language,
+)
 
 
 def _user_message(text: str) -> list[dict[str, Any]]:
@@ -23,7 +26,7 @@ def build_readonly_prompts() -> tuple[McpPromptDefinition, ...]:
     def standup_recap(args: dict[str, str]) -> list[dict[str, Any]]:
         target = args.get("targetDir") or "."
         window = args.get("window") or "today"
-        lang = args.get("language") or "zh-CN"
+        lang = resolve_output_language(args.get("language"))
         person_hint = f" for `{args['person']}`" if args.get("person") else ""
         return _user_message(
             f"Use `gca_generate_recap` on `{target}` with window=`{window}` and "
@@ -34,7 +37,7 @@ def build_readonly_prompts() -> tuple[McpPromptDefinition, ...]:
 
     def weekly_report(args: dict[str, str]) -> list[dict[str, Any]]:
         target = args.get("targetDir") or "."
-        lang = args.get("language") or "zh-CN"
+        lang = resolve_output_language(args.get("language"))
         person_hint = f" for `{args['person']}`" if args.get("person") else ""
         return _user_message(
             f"Call `gca_generate_recap` on `{target}` with window=`7d` and "

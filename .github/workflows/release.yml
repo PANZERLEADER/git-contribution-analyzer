@@ -25,11 +25,11 @@ jobs:
             gui_source: dist/gca-gui
             gui_release_asset: dist/gca-gui-linux-x86_64
           - os: macos-latest
-            artifact: gca-macos-x86_64
+            artifact: gca-macos-arm64
             standalone_source: dist/gca
-            release_asset: dist/gca-macos-x86_64
+            release_asset: dist/gca-macos-arm64
             gui_source: dist/gca-gui.app
-            gui_release_asset: dist/gca-gui-macos-x86_64.app.zip
+            gui_release_asset: dist/gca-gui-macos-arm64.app.zip
     runs-on: ${{ matrix.os }}
     env:
       QT_QPA_PLATFORM: offscreen

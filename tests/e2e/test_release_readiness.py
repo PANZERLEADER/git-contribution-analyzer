@@ -28,6 +28,7 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/releases/0.6.1.md",
         "doc/releases/0.7.0.md",
         "doc/releases/0.8.0.md",
+        "doc/releases/0.8.1.md",
         "doc/guides/github-actions-spotlight.md",
         "doc/guides/mcp-registry-listing.md",
         "doc/zh-CN/github-actions-spotlight.md",
@@ -40,6 +41,7 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/zh-CN/release-0.6.1.md",
         "doc/zh-CN/release-0.7.0.md",
         "doc/zh-CN/release-0.8.0.md",
+        "doc/zh-CN/release-0.8.1.md",
         "THIRD_PARTY_NOTICES.md",
     )
 
@@ -86,7 +88,7 @@ def test_should_define_standalone_release_workflow() -> None:
     assert "upload-artifact" in workflow
     assert "gca-windows-x86_64.exe" in workflow
     assert "gca-linux-x86_64" in workflow
-    assert "gca-macos-x86_64" in workflow
+    assert "gca-macos-arm64" in workflow
     assert "gca-packages" in workflow
     assert "SHA256SUMS.txt" in workflow
     assert "gh release create" in workflow
@@ -100,7 +102,7 @@ def test_should_define_standalone_release_workflow() -> None:
     assert (ROOT / "gca-gui.spec").is_file()
     assert "gca-gui-windows-x86_64.exe" in workflow
     assert "gca-gui-linux-x86_64" in workflow
-    assert "gca-gui-macos-x86_64.app.zip" in workflow
+    assert "gca-gui-macos-arm64.app.zip" in workflow
     assert "python scripts/verify_gui_standalone.py" in workflow
     assert "libegl1" in workflow
     assert "publish-pypi:" in workflow
@@ -121,7 +123,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
         [
             "python",
             str(ROOT / "scripts" / "build_release_notes.py"),
-            "0.8.0",
+            "0.8.1",
             str(output),
         ],
         cwd=ROOT,
@@ -137,7 +139,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
     assert "????" not in content
     assert (
         "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/"
-        "v0.8.0/doc/zh-CN/release-0.8.0.md"
+        "v0.8.1/doc/zh-CN/release-0.8.1.md"
     ) in content
 
 
@@ -154,6 +156,7 @@ def test_release_language_links_should_be_absolute_and_tag_pinned() -> None:
         "0.6.1",
         "0.7.0",
         "0.8.0",
+        "0.8.1",
     )
     base = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob"
 
@@ -194,6 +197,7 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.6.1 - 2026-12-01" in changelog
     assert "## 0.7.0 - 2026-12-01" in changelog
     assert "## 0.8.0 - 2026-12-02" in changelog
+    assert "## 0.8.1 - 2026-12-02" in changelog
     pages_workflow = ROOT / ".github/workflows/pages.yml"
     assert pages_workflow.is_file()
     pages_text = pages_workflow.read_text(encoding="utf-8")

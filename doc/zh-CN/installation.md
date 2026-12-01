@@ -40,8 +40,8 @@ uvx --from git-contribution-analyzer gca --version
 
 # 或从源码本地构建并安装
 python -m build
-python -m pip install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
-pipx install dist/git_contribution_analyzer-0.7.0-py3-none-any.whl
+python -m pip install dist/git_contribution_analyzer-0.8.1-py3-none-any.whl
+pipx install dist/git_contribution_analyzer-0.8.1-py3-none-any.whl
 gca --version
 ```
 
@@ -54,7 +54,7 @@ Publishing（`environment: pypi`）自动发布至 PyPI。
 
 - Windows：`gca-windows-x86_64.exe`
 - Linux：`gca-linux-x86_64`
-- macOS：`gca-macos-x86_64`
+- macOS（Apple Silicon `arm64`）：`gca-macos-arm64`
 
 将文件重命名为 `gca` 或 `gca.exe` 并放入 `PATH`，然后运行：
 
@@ -66,7 +66,9 @@ gca doctor D:\path\to\repository --json
 Windows 可执行文件不需要放宽 PowerShell 脚本执行策略。
 
 GUI 制品命名为 `gca-gui-windows-x86_64.exe`、`gca-gui-linux-x86_64` 和
-`gca-gui-macos-x86_64.app.zip`；macOS 压缩包内是应用 bundle。
+`gca-gui-macos-arm64.app.zip`（Apple Silicon `arm64` 构建）；macOS 压缩包内是未签名应用 bundle，
+若首次启动被 Gatekeeper 拦截，CLI 推荐优先使用 `uvx`/`pipx`，或按需在本地执行
+`xattr -cr gca-gui.app` / `xattr -d com.apple.quarantine gca-macos-arm64` 后再启动。
 
 ## 升级
 

@@ -2,7 +2,7 @@
 
 [中文文档索引](README.md) | [English](../guides/mcp-guide.md)
 
-GCA `0.7.0` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP)** `stdio` 服务端
+GCA `0.8.x` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP 2.0)** `stdio` 服务端
 （`gca serve --mcp`），零新增第三方依赖，可直接接入 **Antigravity**、**Claude Code**、
 **OpenAI Codex** 与 **Cursor**，让 AI 编程助手在写日报、周报、晋升材料和简历时直接调用
 确定性本地证据并自动拦截幻觉引用。
@@ -36,9 +36,9 @@ gca install-agent --target cursor --workspace ./my-portfolio
 gca install-agent --target antigravity --workspace ./my-portfolio --apply
 ```
 
-如果你通过 `uvx` 或自定义可执行文件路径启动 GCA，可通过 `--command` 指定：
+如果你通过 `uvx` 或自定义可执行文件路径启动 GCA，可通过 `--command` 指定（传入 `--command uvx` 时会自动展开为 `["--from", "git-contribution-analyzer", "gca", "serve", "--mcp", ...]`）：
 
-```powershell
+```bash
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 
