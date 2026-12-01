@@ -3,7 +3,7 @@
 ## 1. 基本信息
 
 **功能名称**：Git Contribution Analyzer MVP
-**项目目录**：`D:/CodeWorkspace/git-contribution-analyzer`
+**项目目录**：`<workspace>/git-contribution-analyzer`
 **目标版本**：`0.1.0`
 **实施方案**：提案方法一，Python 模块化单体 + PyDriller/原生 Git + `gca` CLI + LLM Provider SPI
 **技术栈**：Python 3.12、Typer、Rich、Pydantic 2、SQLAlchemy 2、Alembic、SQLite、PyDriller、httpx、Jinja2、pytest

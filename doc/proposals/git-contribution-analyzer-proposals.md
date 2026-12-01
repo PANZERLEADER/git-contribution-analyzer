@@ -425,7 +425,7 @@ gca identities list --unresolved
 
 # 4. 分析指定人员和时间范围
 gca analyze \
-  --person "gongzhen" \
+  --person "alice@example.com" \
   --since 2026-01-01 \
   --until 2026-06-30 \
   --target-branch master
@@ -519,7 +519,7 @@ gca config import gca.yml
 `gca status` 至少显示：
 
 ```text
-Repository: D:/CodeWorkspace/example
+Repository: /path/to/example
 Branch: master
 Indexed commit: abc1234
 Indexed commits: 12,345
