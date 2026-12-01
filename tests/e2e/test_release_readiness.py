@@ -24,11 +24,13 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/releases/0.5.0.md",
         "doc/releases/0.5.1.md",
         "doc/releases/0.6.0.md",
+        "doc/releases/0.6.1.md",
         "doc/zh-CN/release-0.4.0.md",
         "doc/zh-CN/release-0.4.1.md",
         "doc/zh-CN/release-0.5.0.md",
         "doc/zh-CN/release-0.5.1.md",
         "doc/zh-CN/release-0.6.0.md",
+        "doc/zh-CN/release-0.6.1.md",
         "THIRD_PARTY_NOTICES.md",
     )
 
@@ -102,7 +104,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
         [
             "python",
             str(ROOT / "scripts" / "build_release_notes.py"),
-            "0.6.0",
+            "0.6.1",
             str(output),
         ],
         cwd=ROOT,
@@ -112,18 +114,18 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
     )
     content = output.read_text(encoding="utf-8")
 
-    assert "## Highlights" in content
-    assert "## 核心新增" in content
+    assert "## Fixes And Enhancements" in content
+    assert "## 修复与增强" in content
     assert "\ufffd" not in content
     assert "????" not in content
     assert (
         "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/"
-        "v0.6.0/doc/zh-CN/release-0.6.0.md"
+        "v0.6.1/doc/zh-CN/release-0.6.1.md"
     ) in content
 
 
 def test_release_language_links_should_be_absolute_and_tag_pinned() -> None:
-    versions = ("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.5.1", "0.6.0")
+    versions = ("0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.5.1", "0.6.0", "0.6.1")
     base = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob"
 
     for version in versions:
@@ -160,6 +162,7 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.5.0 - 2026-07-17" in changelog
     assert "## 0.5.1 - 2026-07-17" in changelog
     assert "## 0.6.0 - 2026-12-01" in changelog
+    assert "## 0.6.1 - 2026-12-01" in changelog
 
 
 def test_should_not_publish_real_identity_or_machine_paths_in_documentation() -> None:

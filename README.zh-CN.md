@@ -284,6 +284,7 @@ delivery 的 dense ranking；只有提供 `--ranking-config` YAML 时才生成 c
 - [隐私与数据边界](doc/zh-CN/privacy.md)
 - [LLM Provider 指南](doc/zh-CN/provider-guide.md)
 - [黄金数据集](doc/zh-CN/golden-dataset.md)
+- [0.6.1 发布说明](doc/zh-CN/release-0.6.1.md)
 - [0.6.0 发布说明](doc/zh-CN/release-0.6.0.md)
 - [0.5.1 发布说明](doc/zh-CN/release-0.5.1.md)
 - [0.5.0 发布说明](doc/zh-CN/release-0.5.0.md)

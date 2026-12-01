@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-01
+
+- Fix `gca portfolio assess` `commitsByEmail` counting to include merge commits in the filtered
+  commit set so per-email totals reconcile exactly with `totals.commits`.
+- Add `--concurrency` parallel synchronization and `--verbose` stderr per-repository progress
+  reporting to `gca portfolio sync` with deterministic manifest-ordered results.
+- Refresh transitive dependencies in `uv.lock` so standalone CLI and GUI artifacts ship with the
+  latest security fixes and zero open Dependabot alerts.
+
 ## 0.6.0 - 2026-12-01
 
 - Add native multi-repository portfolio workflow (`gca portfolio init|status|sync|assess|resume|verify`)

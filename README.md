@@ -123,7 +123,7 @@ gca uninit D:\path\to\repository --yes
 # Manage and analyze a multi-repository portfolio.
 gca portfolio init D:\path\to\portfolio --scan-root D:\path\to\repos --group core --json
 gca portfolio status D:\path\to\portfolio --json
-gca portfolio sync D:\path\to\portfolio --json
+gca portfolio sync D:\path\to\portfolio --concurrency 4 --verbose --json
 gca portfolio assess D:\path\to\portfolio --person alice@example.com --no-llm --format markdown --output summary.md --json
 gca portfolio resume D:\path\to\portfolio --person alice@example.com --target-role "Backend Engineer" --no-llm --format markdown --output resume.md --json
 gca portfolio verify D:\path\to\portfolio --run latest --resume-file resume.md --json
@@ -335,6 +335,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Golden dataset](doc/testing/golden-dataset.md)
 - [Structural calibration protocol](doc/testing/structural-calibration.md)
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
+- [0.6.1 release](doc/releases/0.6.1.md)
 - [0.6.0 release](doc/releases/0.6.0.md)
 - [0.5.1 release](doc/releases/0.5.1.md)
 - [0.5.0 release](doc/releases/0.5.0.md)
