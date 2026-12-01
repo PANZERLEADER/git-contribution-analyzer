@@ -194,7 +194,13 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.6.1 - 2026-12-01" in changelog
     assert "## 0.7.0 - 2026-12-01" in changelog
     assert "## 0.8.0 - 2026-12-02" in changelog
-    assert (ROOT / ".github/workflows/pages.yml").is_file()
+    pages_workflow = ROOT / ".github/workflows/pages.yml"
+    assert pages_workflow.is_file()
+    pages_text = pages_workflow.read_text(encoding="utf-8")
+    for uses_ref in re.findall(r"uses:\s+([^\s#]+)", pages_text):
+        assert re.fullmatch(r"actions/[A-Za-z0-9_.-]+@[0-9a-f]{40}", uses_ref), (
+            f"Pages workflow action must be SHA-pinned under actions/*: {uses_ref}"
+        )
 
 
 def test_should_not_publish_real_identity_or_machine_paths_in_documentation() -> None:
