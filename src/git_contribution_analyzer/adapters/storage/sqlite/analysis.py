@@ -54,6 +54,40 @@ class SqliteAnalysisStore:
     def resolve_confirmed_person(self, selector: str) -> dict[str, Any]:
         return self.resolve_people((selector,), require_confirmed=True)[0]
 
+    def count_commits_by_email(
+        self,
+        person_id: str,
+        *,
+        commit_hashes: tuple[str, ...] | None = None,
+    ) -> dict[str, int]:
+        engine = create_database_engine(self.database_path)
+        try:
+            with engine.connect() as connection:
+                repository = self._repository(connection)
+                statement = (
+                    select(identity_aliases.c.email)
+                    .select_from(
+                        commits.join(
+                            identity_aliases,
+                            commits.c.author_alias_id == identity_aliases.c.id,
+                        )
+                    )
+                    .where(
+                        commits.c.repository_id == repository["id"],
+                        identity_aliases.c.person_id == person_id,
+                    )
+                )
+                if commit_hashes is not None:
+                    if not commit_hashes:
+                        return {}
+                    statement = statement.where(commits.c.hash.in_(commit_hashes))
+                counts: dict[str, int] = defaultdict(int)
+                for row in connection.execute(statement).all():
+                    counts[str(row[0]).lower()] += 1
+                return dict(sorted(counts.items()))
+        finally:
+            engine.dispose()
+
     def resolve_people(
         self,
         selectors: tuple[str, ...],
