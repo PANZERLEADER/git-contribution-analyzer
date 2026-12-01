@@ -12,6 +12,7 @@ from git_contribution_analyzer.adapters.llm.registry import (
     build_provider,
 )
 from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
+from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.adapters.workspace.config import load_config
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
@@ -749,7 +750,7 @@ def report_command(
     path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
     run_id: Annotated[str, typer.Option("--run", help="Analysis run ID or 'latest'.")] = "latest",
     report_format: Annotated[
-        str, typer.Option("--format", help="Report format: markdown, json, or csv.")
+        str, typer.Option("--format", help="Report format: markdown, json, csv, or html.")
     ] = "markdown",
     output: Annotated[
         Path | None, typer.Option("--output", help="Write report to this file.")
@@ -942,7 +943,7 @@ def recap_command(
     ] = "zh-CN",
     report_format: Annotated[
         str,
-        typer.Option("--format", help="Output format: markdown|json."),
+        typer.Option("--format", help="Output format: markdown|json|html."),
     ] = "markdown",
     output: Annotated[
         Path | None,
@@ -968,6 +969,8 @@ def recap_command(
             rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
             rendered = render_recap_markdown(data["report"], language=language)
+        elif fmt == "html":
+            rendered = render_html_report(data["report"], language=language)
         else:
             raise ConfigurationError(f"Unsupported format: {report_format}")
         if output is not None:

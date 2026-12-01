@@ -7,6 +7,7 @@ from typing import Annotated, Any
 import typer
 
 from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
+from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_resume_markdown,
     render_portfolio_summary_markdown,
@@ -207,7 +208,10 @@ def portfolio_assess_command(
     ] = True,
     report_format: Annotated[
         str,
-        typer.Option("--format", help="Output file format when --output is given: json|markdown."),
+        typer.Option(
+            "--format",
+            help="Output file format when --output is given: json|markdown|html.",
+        ),
     ] = "json",
     output: Annotated[
         Path | None,
@@ -235,6 +239,8 @@ def portfolio_assess_command(
                 rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
             elif fmt == "markdown":
                 rendered = render_portfolio_summary_markdown(result["report"])
+            elif fmt == "html":
+                rendered = render_html_report(result["report"])
             else:
                 raise ConfigurationError(f"Unsupported format: {report_format}")
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -295,7 +301,10 @@ def portfolio_resume_command(
     ] = True,
     report_format: Annotated[
         str,
-        typer.Option("--format", help="Output file format when --output is given: json|markdown."),
+        typer.Option(
+            "--format",
+            help="Output file format when --output is given: json|markdown|html.",
+        ),
     ] = "markdown",
     output: Annotated[
         Path | None,
@@ -329,6 +338,8 @@ def portfolio_resume_command(
                 rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
             elif fmt == "markdown":
                 rendered = render_portfolio_resume_markdown(result["report"])
+            elif fmt == "html":
+                rendered = render_html_report(result["report"], language=language)
             else:
                 raise ConfigurationError(f"Unsupported format: {report_format}")
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -374,7 +385,7 @@ def portfolio_recap_command(
     ] = "zh-CN",
     report_format: Annotated[
         str,
-        typer.Option("--format", help="Output format: markdown|json."),
+        typer.Option("--format", help="Output format: markdown|json|html."),
     ] = "markdown",
     output: Annotated[
         Path | None,
@@ -400,6 +411,8 @@ def portfolio_recap_command(
             rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
         elif fmt == "markdown":
             rendered = render_recap_markdown(result["report"], language=language)
+        elif fmt == "html":
+            rendered = render_html_report(result["report"], language=language)
         else:
             raise ConfigurationError(f"Unsupported format: {report_format}")
         if output is not None:
