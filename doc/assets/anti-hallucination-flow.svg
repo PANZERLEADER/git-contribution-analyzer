@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 230" width="960" height="230" role="img" aria-label="GCA Anti-Hallucination Evidence Pipeline">
+  <rect width="960" height="230" rx="14" fill="#0f172a"/>
+  <text x="28" y="38" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="18" font-weight="700">Deterministic Evidence Pipeline &amp; MCP Citation Guardrail</text>
+
+  <!-- Step 1 -->
+  <rect x="28" y="62" width="195" height="136" rx="10" fill="#1e293b" stroke="#475569"/>
+  <text x="44" y="90" fill="#60a5fa" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">LOCAL GIT + SQLITE</text>
+  <text x="44" y="114" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• LANDED / RELEASED</text>
+  <text x="44" y="136" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• AUTHORED_ONLY</text>
+  <text x="44" y="158" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• Patch-ID Dedup</text>
+  <text x="44" y="180" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Zero source diff leaks</text>
+
+  <text x="237" y="136" fill="#60a5fa" font-family="system-ui,sans-serif" font-size="22" font-weight="700">→</text>
+
+  <!-- Step 2 -->
+  <rect x="262" y="62" width="205" height="136" rx="10" fill="#1e293b" stroke="#475569"/>
+  <text x="278" y="90" fill="#4ade80" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">EVIDENCE + OUTCOMES</text>
+  <text x="278" y="114" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• &lt;repoKey&gt;:EV-xxx IDs</text>
+  <text x="278" y="136" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• Signed outcomes.yml</text>
+  <text x="278" y="158" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• Claim-Strength Ceiling</text>
+  <text x="278" y="180" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Git alone never unlocks LED</text>
+
+  <text x="481" y="136" fill="#60a5fa" font-family="system-ui,sans-serif" font-size="22" font-weight="700">→</text>
+
+  <!-- Step 3 -->
+  <rect x="506" y="62" width="195" height="136" rx="10" fill="#1e293b" stroke="#38bdf8"/>
+  <text x="522" y="90" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">STDLIB MCP 2.0</text>
+  <text x="522" y="114" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• Antigravity / Codex</text>
+  <text x="522" y="136" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• Claude Code / Cursor</text>
+  <text x="522" y="158" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">• 4 Built-in Prompts</text>
+  <text x="522" y="180" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Workspace path sandbox</text>
+
+  <text x="715" y="136" fill="#4ade80" font-family="system-ui,sans-serif" font-size="22" font-weight="700">→</text>
+
+  <!-- Step 4 -->
+  <rect x="740" y="62" width="192" height="136" rx="10" fill="#14532d" fill-opacity="0.45" stroke="#4ade80"/>
+  <text x="756" y="90" fill="#4ade80" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">OFFLINE VERIFY</text>
+  <text x="756" y="114" fill="#f0fdf4" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">✓ Catch bare EV-xxx</text>
+  <text x="756" y="136" fill="#f0fdf4" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">✓ Catch fake IDs</text>
+  <text x="756" y="158" fill="#f0fdf4" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13">✓ Catch unbacked %</text>
+  <text x="756" y="180" fill="#bbf7d0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">gca_verify_citations</text>
+</svg>

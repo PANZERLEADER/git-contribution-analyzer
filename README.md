@@ -1,58 +1,74 @@
 # Git Contribution Analyzer
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-GCA is a local, evidence-backed Git contribution analysis tool with a stable `gca` CLI, a
-zero-extra-dependency read-only **MCP Server**, self-contained interactive **HTML reports**, and
-an optional cross-platform `gca-gui` desktop application. It separates deterministic repository
-facts from rule-based and LLM-assisted interpretation.
+![GCA 0.8.0 Overview](doc/assets/gca-overview-card.svg)
 
-The **0.7.0** release turns GCA from a one-off resume helper into a daily engineering memory and
-anti-hallucination evidence layer:
+GCA is a local, evidence-backed Git contribution analysis tool with a zero-friction `gca` CLI, a
+zero-extra-dependency read-only **MCP 2.0 Server** (tools, prompts & resources), a local **Brag
+Document & Verified Outcomes ledger**, self-contained interactive **HTML reports**, and an optional
+cross-platform `gca-gui` desktop application. It separates deterministic repository facts from
+rule-based and LLM-assisted interpretation.
 
-- **Daily / Weekly / Monthly / Quarterly Recaps (`gca recap` & `gca portfolio recap`)**: Generate
-  standup daily reports (`today`, `yesterday`, `1d`) and periodic recaps (`7d`, `14d`, `30d`,
-  `week`, `month`, `quarter`) with period deltas, separated `AUTHORED_ONLY` follow-ups, and
-  copy-ready `outcomes.yml` templates.
-- **Self-Contained Interactive HTML Reports (`--format html`)**: Zero-CDN offline single-file HTML
-  exports with light/dark theme toggle, SVG charts, search/group filters, clickable
-  `<repoKey>:EV-xxx` evidence drawer, and print-to-PDF styles.
-- **Read-Only Stdlib MCP Server (`gca serve --mcp` + `gca install-agent`)**: Expose 6 privacy-safe,
-  workspace-allowlisted tools to Antigravity, Claude Code, OpenAI Codex, and Cursor without adding
-  any third-party runtime dependencies.
-- **Native Multi-Repository Portfolios (`gca portfolio`)**: Declarative `portfolio.yml` manifests,
-  cross-repo identity normalization, concurrent `--concurrency` sync, and offline citation checks.
+The **0.8.0** release completes the daily-to-annual developer memory loop and AI agent ecosystem:
 
-[Installation](doc/guides/installation.md) | [MCP Guide](doc/guides/mcp-guide.md) |
+- **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run directly inside any Git repo with
+  zero setup — GCA auto-detects local `git config user.email`, auto-initializes or incrementally
+  syncs `.gca/`, defaults to a 7-day window (`today`, `yesterday`, `7d`, `14d`, `30d`, `week`,
+  `month`, `quarter`), separates `LANDED+RELEASED` from `AUTHORED_ONLY`, and opens an offline
+  interactive HTML report in your browser.
+- **Brag Document & Verified Outcomes Ledger (`gca outcome` & `gca brag`)**: Record verified
+  business/performance metrics linked to real `EV-xxx` / `<repoKey>:EV-xxx` evidence IDs (with
+  offline existence verification), auto-load them during `gca resume`, and export quarterly or
+  annual Brag Documents (`--year 2026`, `--quarter 2026-Q3`, `--format html --open`).
+- **Read-Only Stdlib MCP 2.0 Server (`gca serve --mcp` + `gca install-agent`)**: Expose 7
+  privacy-safe tools (now supporting **both single repositories and multi-repo portfolios** with
+  auto-inferred local identity), **4 built-in MCP Prompts** (`standup-recap`, `weekly-report`,
+  `brag-doc`, `audit-resume-claims`), and **2 read-only MCP Resources** to Antigravity, Claude
+  Code, OpenAI Codex, and Cursor with zero extra third-party runtime dependencies.
+- **Self-Contained Interactive HTML & Aligned Desktop GUI (`--format html` & `gca-gui`)**: Zero-CDN
+  single-file HTML exports with light/dark theme toggle, SVG charts, search/group filters,
+  clickable evidence drawer, and PDF print styles — now fully aligned inside the `gca-gui` desktop
+  workbench (Recap & Brag page, Outcomes ledger, and HTML export).
+
+[Live Demo Gallery](https://panzerleader.github.io/git-contribution-analyzer/) |
+[MCP 2.0 Guide](doc/guides/mcp-guide.md) |
+[Open-Source Spotlight Action](doc/guides/github-actions-spotlight.md) |
 [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md) |
-[Code of Conduct](CODE_OF_CONDUCT.md) |
-[Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
+[Code of Conduct](CODE_OF_CONDUCT.md)
+
+![GCA Anti-Hallucination Pipeline](doc/assets/anti-hallucination-flow.svg)
 
 ## Why GCA vs. Raw LLM Prompts?
 
-| Capability | Raw LLM over `git log` | GCA (`0.7.0`) |
+| Capability | Raw LLM over `git log` | GCA (`0.8.0`) |
 |---|---|---|
 | Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
 | Multi-email & multi-repo merging | Manual / double-counted | Deterministic identity normalization & `<repoKey>:EV-xxx` |
-| Fabricated metrics / claims | Frequent hallucinations | Claim-strength ceilings + offline `gca_verify_citations` |
+| Fabricated metrics / claims | Frequent hallucinations | Claim-strength ceilings + signed `outcomes.yml` + `gca_verify_citations` |
 | Privacy & offline sharing | Sends raw diffs to cloud | Local-first SQLite, zero-CDN HTML, no source diffs or emails |
 
-## 30-Second Quick Start
+## 10-Second Quick Start
 
 ```powershell
-# Install via pipx or run ephemerally with uvx (once published to PyPI, or from a release wheel)
+# Run ephemerally in ANY local Git repo (auto-detects git user.email, auto-indexes .gca, opens HTML)
+uvx --from git-contribution-analyzer gca recap --open
+
+# Or install globally with pipx
 pipx install git-contribution-analyzer
-# or: uvx --from git-contribution-analyzer gca --version
+gca recap --window today
+gca recap --window 7d --open
 
-# Generate a daily standup recap for one repository (Markdown or interactive HTML)
-gca recap ./path/to/repo --person alice@example.com --window today
-gca recap ./path/to/repo --person alice@example.com --window 7d --format html --output week.html
+# Record a verified metric linked to Git evidence and export an annual Brag Document
+gca outcome add --text "Cut checkout P95 latency from 420ms to 180ms" `
+  --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
+gca brag --year 2026 --open
 
-# Preview or install read-only MCP config for Antigravity / Codex / Claude / Cursor
-gca install-agent --target antigravity --workspace ./my-portfolio
-gca install-agent --target antigravity --workspace ./my-portfolio --apply
+# Preview or install read-only MCP 2.0 config for Antigravity / Codex / Claude / Cursor
+gca install-agent --target antigravity --workspace .
+gca install-agent --target antigravity --workspace . --apply
 
-# Build a sanitized offline HTML & Markdown demo gallery locally
+# Build the sanitized offline HTML & Markdown Live Demo Gallery locally
 python scripts/build_public_demo.py --output dist/public-demo
 ```
 
@@ -380,6 +396,9 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Golden dataset](doc/testing/golden-dataset.md)
 - [Structural calibration protocol](doc/testing/structural-calibration.md)
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
+- [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
+- [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [0.8.0 release](doc/releases/0.8.0.md)
 - [0.7.0 release](doc/releases/0.7.0.md)
 - [0.6.1 release](doc/releases/0.6.1.md)
 - [0.6.0 release](doc/releases/0.6.0.md)

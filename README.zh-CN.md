@@ -1,51 +1,65 @@
 # Git 贡献分析器
 
-[English](README.md)
+[English](README.md) | [在线交互式 HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [安装指南](doc/zh-CN/installation.md) | [MCP 2.0 指南](doc/zh-CN/mcp-guide.md) | [版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-GCA 是一个在本地运行、以证据为基础的 Git 贡献分析工具，同时提供稳定的 `gca` CLI、零新增依赖的
-只读 **MCP Server**、单文件离线交互式 **HTML 报告** 与可选的跨平台 `gca-gui` 桌面应用。它将
-可重复验证的 Git 仓库事实，与确定性规则、LLM 辅助解释严格分离。
+![GCA 0.8.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
 
-GCA **0.7.0** 将“一年写一次简历”升级为覆盖每日、每周到跨年晋升的本地防幻觉工程记忆底座：
+GCA 是一个在本地运行、以证据为基础的 Git 贡献分析工具，同时提供零摩擦的 `gca` CLI、零新增依赖的
+只读 **MCP 2.0 Server**（Tools、Prompts 与 Resources）、本地 **Brag Document 与成果簿账本**、
+单文件离线交互式 **HTML 报告** 与可选的跨平台 `gca-gui` 桌面应用。它将可重复验证的 Git 仓库事实，
+与确定性规则、LLM 辅助解释严格分离。
 
-- **高频周期复盘（`gca recap` 与 `gca portfolio recap`）**：支持每日日报（`today`/`yesterday`/`1d`）
-  与周/月/季复盘（`7d`/`14d`/`30d`/`week`/`month`/`quarter`），自动输出上期对照变化、分离
-  `AUTHORED_ONLY` 待合并跟进项，并附带可直接复制到 `outcomes.yml` 的业务成果沉淀模板。
-- **单文件离线交互式 HTML 报告（`--format html`）**：零外链 CDN，内嵌明暗主题切换、SVG 图表、
-  搜索与分组过滤、点击 `<repoKey>:EV-xxx` 徽章在抽屉内钻取原始证据，以及 `@media print` 导出 PDF 排版。
-- **纯标准库只读 MCP Server（`gca serve --mcp` + `gca install-agent`）**：将 6 个受路径白名单
-  沙箱保护、脱敏无源码 diff 的只读证据工具暴露给 Antigravity、Claude Code、OpenAI Codex 与 Cursor。
-- **多仓库组合分析（`gca portfolio`）**：声明式 `portfolio.yml` 清单、跨仓多邮箱归一、并发同步
-  `--concurrency` 与离线 `<repoKey>:EV-xxx` 账实回溯校验。
+GCA **0.8.0** 打通了“10 秒零摩擦上手 -> 日常复盘沉淀 -> 年度晋升作品集 -> AI Agent 防幻觉底座”的完整闭环：
 
-[安装](doc/zh-CN/installation.md) | [MCP 接入指南](doc/zh-CN/mcp-guide.md) |
+- **10 秒零摩擦首跑（`gca recap --open`）**：在任意 Git 仓库内无需预先 `init` 或手动填写 `--person` ——
+  自动读取本地 `git config user.email`、自动轻量建库/增量同步 `.gca/`，默认汇总近 7 日已交付亮点与
+  `AUTHORED_ONLY` 待合并跟进项，并一键在浏览器打开零外链交互式 HTML 报告。
+- **个人成果簿闭环（`gca outcome` 与 `gca brag`）**：用命令行或 GUI 将真实线上收益/指标绑定到已索引的
+  `EV-xxx` / `<repoKey>:EV-xxx` 证据（支持离线校验存在性），在 `gca resume` 中自动发现加载，并一键
+  生成年度/季度 Brag Document（`--year 2026`、`--quarter 2026-Q3`、`--format html --open`）。
+- **纯标准库只读 MCP 2.0 Server（`gca serve --mcp` + `gca install-agent`）**：暴露 7 个受路径白名单
+  保护、脱敏无源码 diff 的只读工具（全面兼容**普通单仓与多仓 Portfolio**，支持缺省 `person` 自动推断），
+  并内置 **4 个标准化 MCP Prompts**（`standup-recap`、`weekly-report`、`brag-doc`、`audit-resume-claims`）
+  与 **2 个只读 MCP Resources**，无缝接入 Antigravity、Claude Code、OpenAI Codex 与 Cursor。
+- **离线交互式 HTML 与桌面工作台拉齐（`--format html` 与 `gca-gui`）**：零外链 CDN、暗/亮主题切换、
+  SVG 图表、搜索过滤、点击证据抽屉与打印 PDF 样式；`gca-gui` 同步补齐 Recap & Brag 页、Outcomes 成果簿管理与 HTML 导出。
+
+[在线 Demo 展厅](https://panzerleader.github.io/git-contribution-analyzer/) |
+[MCP 2.0 指南](doc/zh-CN/mcp-guide.md) |
+[开源项目 Spotlight 模板](doc/zh-CN/github-actions-spotlight.md) |
 [参与贡献](CONTRIBUTING.md) | [安全](SECURITY.md) |
-[行为准则](CODE_OF_CONDUCT.md) |
-[版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
+[行为准则](CODE_OF_CONDUCT.md)
+
+![GCA 防幻觉确定性证据管线](doc/assets/anti-hallucination-flow.svg)
 
 ## 为什么选 GCA，而不是直接把 `git log` 丢给大模型？
 
-| 维度 | 直接用大模型读 `git log` | GCA (`0.7.0`) |
+| 维度 | 直接用大模型读 `git log` | GCA (`0.8.0`) |
 |---|---|---|
 | 已交付 vs 未合并分支 | 容易混为一谈 | 严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY` |
 | 多仓库、多邮箱统计 | 易遗漏或重复计数 | 确定性身份归一与 `<repoKey>:EV-xxx` 命名空间 |
-| 夸大职责与编造指标 | 高频幻觉风险 | 强制声明强度上限 + 离线 `gca_verify_citations` 拦截 |
+| 夸大职责与编造指标 | 高频幻觉风险 | 强制声明上限 + 签名 `outcomes.yml` + `gca_verify_citations` |
 | 隐私与离线分享 | 易泄露源码与邮箱 | 全本地 SQLite、零外链 HTML、默认脱敏邮箱与本机路径 |
 
-## 30 秒快速上手
+## 10 秒零摩擦上手
 
 ```powershell
-# 通过 pipx 安装或使用 uvx 零安装体验（支持 PyPI 或 Release wheel）
+# 在任意本地 Git 仓库直接体验（自动读 git user.email、自动索引 .gca 并打开交互式 HTML）
+uvx --from git-contribution-analyzer gca recap --open
+
+# 或通过 pipx 全局安装
 pipx install git-contribution-analyzer
-# 或：uvx --from git-contribution-analyzer gca --version
+gca recap --window today
+gca recap --window 7d --open
 
-# 生成单仓今日日报或 7 日复盘交互式 HTML
-gca recap ./path/to/repo --person alice@example.com --window today
-gca recap ./path/to/repo --person alice@example.com --window 7d --format html --output week.html
+# 随手记录一条绑定 Git 证据的真实线上收益，年底一键生成 Brag Document
+gca outcome add --text "结账接口 P95 延迟从 420ms 降至 180ms" `
+  --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
+gca brag --year 2026 --open
 
-# 预览或一键写入 Antigravity / Codex / Claude / Cursor 的只读 MCP 配置
-gca install-agent --target antigravity --workspace ./my-portfolio
-gca install-agent --target antigravity --workspace ./my-portfolio --apply
+# 预览或一键写入 Antigravity / Codex / Claude / Cursor 的只读 MCP 2.0 配置
+gca install-agent --target antigravity --workspace .
+gca install-agent --target antigravity --workspace . --apply
 
 # 本地一键生成全套脱敏交互式 HTML 与 Markdown Demo 展厅
 python scripts/build_public_demo.py --output dist/public-demo --language zh-CN
@@ -331,6 +345,8 @@ delivery 的 dense ranking；只有提供 `--ranking-config` YAML 时才生成 c
 - [隐私与数据边界](doc/zh-CN/privacy.md)
 - [LLM Provider 指南](doc/zh-CN/provider-guide.md)
 - [黄金数据集](doc/zh-CN/golden-dataset.md)
+- [开源项目 Spotlight GitHub Actions 模板](doc/zh-CN/github-actions-spotlight.md)
+- [0.8.0 发布说明](doc/zh-CN/release-0.8.0.md)
 - [0.7.0 发布说明](doc/zh-CN/release-0.7.0.md)
 - [0.6.1 发布说明](doc/zh-CN/release-0.6.1.md)
 - [0.6.0 发布说明](doc/zh-CN/release-0.6.0.md)

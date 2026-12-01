@@ -5,9 +5,10 @@ import os
 import re
 import subprocess
 import tempfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_resume_markdown,
@@ -16,12 +17,14 @@ from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.adapters.workspace.portfolio_workspace import FilePortfolioStore
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
+from git_contribution_analyzer.application.use_cases.generate_brag import generate_portfolio_brag
 from git_contribution_analyzer.application.use_cases.generate_portfolio_recap import (
     generate_portfolio_recap,
 )
 from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
     generate_portfolio_resume,
 )
+from git_contribution_analyzer.application.use_cases.manage_outcomes import add_outcome
 from git_contribution_analyzer.application.use_cases.sync_portfolio import sync_portfolio
 from git_contribution_analyzer.application.use_cases.verify_portfolio import verify_portfolio
 from git_contribution_analyzer.domain.models.portfolio import (
@@ -208,6 +211,78 @@ def _verify_privacy(output_dir: Path) -> None:
         raise RuntimeError("Privacy verification failed:\n" + "\n".join(violations))
 
 
+def _render_anti_hallucination_html() -> str:
+    return (
+        "<!DOCTYPE html>\n"
+        '<html lang="en">\n'
+        "<head>\n"
+        '<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        "<title>GCA vs. Raw LLM over git log - Anti-Hallucination Comparison</title>\n"
+        "<style>"
+        ":root{--bg:#f8fafc;--surface:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#475569;"
+        "--good:#15803d;--good-bg:#dcfce7;--bad:#b91c1c;--bad-bg:#fee2e2;--accent:#2563eb;}"
+        "@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--surface:#111827;--border:#334155;"
+        "--text:#f1f5f9;--muted:#94a3b8;--good:#4ade80;--good-bg:#14532d;--bad:#f87171;"
+        "--bad-bg:#450a0a;--accent:#60a5fa;}}"
+        "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
+        "max-width:960px;margin:40px auto;padding:0 20px;background:var(--bg);color:var(--text);"
+        "line-height:1.6;}"
+        "a{color:var(--accent);text-decoration:none;}"
+        "table{width:100%;border-collapse:collapse;background:var(--surface);"
+        "border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:20px;}"
+        "th,td{padding:14px 16px;border-bottom:1px solid var(--border);text-align:left;"
+        "vertical-align:top;}"
+        "th{background:rgba(148,163,184,0.12);font-size:0.88rem;text-transform:uppercase;}"
+        ".badge-bad{display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.75rem;"
+        "background:var(--bad-bg);color:var(--bad);font-weight:600;margin-bottom:4px;}"
+        ".badge-good{display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.75rem;"
+        "background:var(--good-bg);color:var(--good);font-weight:600;margin-bottom:4px;}"
+        "code{background:rgba(148,163,184,0.15);padding:2px 6px;border-radius:5px;"
+        "font-size:0.86rem;}"
+        "</style>\n"
+        "</head>\n"
+        "<body>\n"
+        '<p><a href="index.html">&larr; Back to Demo Gallery</a></p>\n'
+        "<h1>Why GCA vs. Asking an LLM Directly Over <code>git log</code>?</h1>\n"
+        "<p style=\"color:var(--muted)\">Four common hallucination failure modes observed when "
+        "pasting raw Git history into chat prompts, and how GCA's deterministic rules + offline "
+        "<code>gca_verify_citations</code> MCP tool prevent them.</p>\n"
+        "<table>\n"
+        "<thead><tr><th>Failure Mode</th><th>Raw LLM over <code>git log</code></th>"
+        "<th>GCA 0.8.0 Deterministic Guardrail</th></tr></thead>\n"
+        "<tbody>\n"
+        "<tr><td><strong>1. Unmerged Branch Inflation</strong></td>"
+        '<td><span class="badge-bad">Hallucination</span><br>'
+        "Treats commits on <code>feat/circuit-breaker</code> as shipped production features.</td>"
+        '<td><span class="badge-good">Blocked</span><br>'
+        "Strictly separates <code>LANDED</code> / <code>RELEASED</code> from "
+        "<code>AUTHORED_ONLY</code> pending follow-ups.</td></tr>\n"
+        "<tr><td><strong>2. Invented Impact Percentages</strong></td>"
+        '<td><span class="badge-bad">Hallucination</span><br>'
+        'Fabricates "improved checkout latency by 40%" from a commit title alone.</td>'
+        '<td><span class="badge-good">Blocked</span><br>'
+        "Rejects unbacked numbers unless tied to a signed entry in <code>outcomes.yml</code> "
+        "(e.g. <code>OUT-001</code>).</td></tr>\n"
+        "<tr><td><strong>3. Overclaimed Leadership</strong></td>"
+        '<td><span class="badge-bad">Hallucination</span><br>'
+        'Rewrites bug fixes into "Led end-to-end payment platform architecture".</td>'
+        '<td><span class="badge-good">Blocked</span><br>'
+        "Enforces deterministic claim ceilings: pure Git evidence never unlocks "
+        "<code>LED</code>.</td></tr>\n"
+        "<tr><td><strong>4. Broken or Ambiguous Citations</strong></td>"
+        '<td><span class="badge-bad">Hallucination</span><br>'
+        "Cites bare <code>EV-001</code> across multiple repos or invents fake IDs.</td>"
+        '<td><span class="badge-good">Blocked</span><br>'
+        "<code>gca portfolio verify</code> &amp; MCP <code>gca_verify_citations</code> require "
+        "qualified <code>&lt;repoKey&gt;:EV-xxx</code> IDs backed by SQLite runs.</td></tr>\n"
+        "</tbody>\n"
+        "</table>\n"
+        "</body>\n"
+        "</html>\n"
+    )
+
+
 def _render_index_html() -> str:
     return (
         "<!DOCTYPE html>\n"
@@ -215,29 +290,65 @@ def _render_index_html() -> str:
         "<head>\n"
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        "<title>GCA 0.7.0 Interactive Demo Gallery</title>\n"
+        "<title>GCA 0.8.0 Live Interactive Demo Gallery</title>\n"
         "<style>"
+        ":root{--bg:#f8fafc;--surface:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#475569;"
+        "--accent:#2563eb;--code-bg:#0f172a;--code-text:#e2e8f0;}"
+        "@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--surface:#111827;--border:#334155;"
+        "--text:#f1f5f9;--muted:#94a3b8;--accent:#60a5fa;--code-bg:#020617;--code-text:#e2e8f0;}}"
         "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
-        "max-width:780px;margin:48px auto;padding:0 20px;color:#0f172a;background:#f8fafc;}"
-        ".card{display:block;padding:16px 20px;margin:12px 0;background:#fff;"
-        "border:1px solid #e2e8f0;border-radius:10px;text-decoration:none;color:inherit;}"
-        ".card:hover{border-color:#2563eb;}"
-        ".muted{color:#475569;font-size:0.9rem;margin-top:4px;}"
+        "max-width:860px;margin:48px auto;padding:0 20px 64px;"
+        "color:var(--text);background:var(--bg);}"
+        ".hero{padding:24px;border:1px solid var(--border);border-radius:14px;"
+        "background:var(--surface);margin-bottom:24px;}"
+        ".cmd{background:var(--code-bg);color:var(--code-text);padding:12px 16px;"
+        "border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;"
+        "font-size:0.88rem;overflow-x:auto;margin-top:12px;}"
+        ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;}"
+        ".card{display:block;padding:18px 20px;background:var(--surface);"
+        "border:1px solid var(--border);border-radius:12px;text-decoration:none;color:inherit;}"
+        ".card:hover{border-color:var(--accent);transform:translateY(-1px);}"
+        ".tag{display:inline-block;font-size:0.72rem;font-weight:600;padding:2px 8px;"
+        "border-radius:999px;background:rgba(37,99,235,0.12);color:var(--accent);margin-bottom:8px;}"
+        ".muted{color:var(--muted);font-size:0.9rem;margin-top:6px;line-height:1.5;}"
         "</style>\n"
         "</head>\n"
         "<body>\n"
-        "<h1>Git Contribution Analyzer (GCA) - Public Demo Gallery</h1>\n"
-        "<p class=\"muted\">All reports below are deterministic, offline single-file HTML "
-        "exports generated from a synthetic multi-repository portfolio (zero emails, zero "
-        "external CDNs, clickable EV citations).</p>\n"
-        '<a class="card" href="portfolio-summary.html"><strong>Portfolio Summary</strong>'
-        '<div class="muted">Cross-repository totals, SVG charts, and repo table</div></a>\n'
-        '<a class="card" href="portfolio-resume.html"><strong>Portfolio Resume Draft</strong>'
-        '<div class="muted">Evidence-backed project bullets with &lt;repoKey&gt;:EV-xxx</div></a>\n'
-        '<a class="card" href="daily-recap.html"><strong>Daily Recap (Today)</strong>'
-        '<div class="muted">Standup / daily report with yesterday delta</div></a>\n'
-        '<a class="card" href="weekly-recap.html"><strong>Weekly Recap (7d)</strong>'
-        '<div class="muted">7-day delivered highlights &amp; pending follow-ups</div></a>\n'
+        '<section class="hero">\n'
+        '<span class="tag">GCA 0.8.0 · Offline Single-File HTML · Zero CDN</span>\n'
+        "<h1 style=\"margin:6px 0 8px\">Git Contribution Analyzer — Live Demo Gallery</h1>\n"
+        "<p class=\"muted\" style=\"margin:0\">Every report below is a self-contained HTML file "
+        "generated from a sanitized multi-repository portfolio (zero emails, zero host paths, "
+        "clickable <code>&lt;repoKey&gt;:EV-xxx</code> evidence drawer, dark/light toggle, "
+        "and print-to-PDF styles).</p>\n"
+        '<div class="cmd">uvx git-contribution-analyzer recap --open</div>\n'
+        "</section>\n"
+        '<div class="grid">\n'
+        '<a class="card" href="portfolio-summary.html">'
+        '<span class="tag">Multi-Repo</span><div><strong>Portfolio Summary</strong></div>'
+        '<div class="muted">Cross-repository totals, SVG group charts, search filter, '
+        "and evidence drawer.</div></a>\n"
+        '<a class="card" href="portfolio-brag-2026.html">'
+        '<span class="tag">New in 0.8.0</span><div><strong>Brag Document (2026)</strong></div>'
+        '<div class="muted">Annual impact portfolio linking delivered Git clusters with '
+        "signed <code>OUT-001</code> verified outcomes.</div></a>\n"
+        '<a class="card" href="portfolio-resume.html">'
+        '<span class="tag">Anti-Hallucination</span><div><strong>Portfolio Resume Draft</strong>'
+        '</div><div class="muted">Evidence-backed project bullets under strict '
+        "<code>CONTRIBUTED / IMPLEMENTED / LED</code> ceilings.</div></a>\n"
+        '<a class="card" href="weekly-recap.html">'
+        '<span class="tag">Weekly</span><div><strong>Weekly Recap (7d)</strong></div>'
+        '<div class="muted">7-day delivered highlights, period deltas, and unmerged '
+        "<code>AUTHORED_ONLY</code> follow-ups.</div></a>\n"
+        '<a class="card" href="daily-recap.html">'
+        '<span class="tag">Standup</span><div><strong>Daily Recap (Today)</strong></div>'
+        '<div class="muted">Same-day standup recap with yesterday delta and ready-to-paste '
+        "<code>outcomes.yml</code> template.</div></a>\n"
+        '<a class="card" href="anti-hallucination-comparison.html">'
+        '<span class="tag">Why GCA?</span><div><strong>GCA vs. Raw LLM over git log</strong>'
+        '</div><div class="muted">Side-by-side comparison of 4 common LLM hallucination modes '
+        "blocked by GCA rules and MCP verification.</div></a>\n"
+        "</div>\n"
         "</body>\n"
         "</html>\n"
     )
@@ -252,6 +363,16 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
         sync_portfolio(portfolio_dir)
 
         summary_res = assess_portfolio(portfolio_dir, person_selector="Alex Chen")
+        add_outcome(
+            portfolio_dir,
+            text="Reduced payment retry duplicate-charge incidents by 100% across peak load",
+            source="checkout-loadtest-2026-07.md",
+            verified_by="staff-reviewer",
+            verified_at=date(2026, 7, 15),
+            evidence_ids=("checkout-api:EV-001",),
+            tags=("reliability", "payments"),
+            verify_evidence=False,
+        )
         resume_res = generate_portfolio_resume(
             portfolio_dir,
             person_selector="Alex Chen",
@@ -271,6 +392,12 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
             window="7d",
             reference_now=anchor,
         )
+        brag_res = generate_portfolio_brag(
+            portfolio_dir,
+            person_selector="Alex Chen",
+            year=2026,
+            reference_now=anchor,
+        )
 
         verification = verify_portfolio(portfolio_dir, run_id=resume_res["runId"])
         if not verification["ok"]:
@@ -278,12 +405,15 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
 
         files: dict[str, str] = {
             "index.html": _render_index_html(),
+            "anti-hallucination-comparison.html": _render_anti_hallucination_html(),
             "portfolio-summary.html": render_html_report(
                 summary_res["report"], language=language
             ),
             "portfolio-summary.md": render_portfolio_summary_markdown(summary_res["report"]),
             "portfolio-resume.html": render_html_report(resume_res["report"], language=language),
             "portfolio-resume.md": render_portfolio_resume_markdown(resume_res["report"]),
+            "portfolio-brag-2026.html": render_html_report(brag_res["report"], language=language),
+            "portfolio-brag-2026.md": render_brag_markdown(brag_res["report"], language=language),
             "daily-recap.html": render_html_report(daily_res["report"], language=language),
             "daily-recap.md": render_recap_markdown(daily_res["report"], language=language),
             "weekly-recap.html": render_html_report(weekly_res["report"], language=language),
