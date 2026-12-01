@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,8 @@ class GuiController(QObject):
     errorChanged = Signal()
     resultChanged = Signal()
     structuralChanged = Signal()
+    recapChanged = Signal()
+    outcomesChanged = Signal()
     recentChanged = Signal()
     notification = Signal(str)
 
@@ -60,6 +63,8 @@ class GuiController(QObject):
         self._completed_items = 0
         self._pending_items = 0
         self._current_report_json = ""
+        self._recap_markdown = ""
+        self._last_html_report_path = ""
         self._callbacks: dict[str, SuccessCallback] = {}
 
         self._people_model = DictTableModel(
@@ -126,6 +131,15 @@ class GuiController(QObject):
                 Column("coChangeCount", "Co-changes"),
                 Column("jaccard", "Jaccard"),
                 Column("confidence", "Confidence"),
+            )
+        )
+        self._outcomes_model = DictTableModel(
+            columns=(
+                Column("id", "ID"),
+                Column("text", "Outcome"),
+                Column("verifiedBy", "Verified by"),
+                Column("verifiedAt", "Date"),
+                Column("evidenceSummary", "Evidence"),
             )
         )
 
@@ -258,6 +272,18 @@ class GuiController(QObject):
     @Property(QObject, constant=True)
     def structuralCouplingsModel(self) -> QObject:
         return self._structural_couplings_model
+
+    @Property(QObject, constant=True)
+    def outcomesModel(self) -> QObject:
+        return self._outcomes_model
+
+    @Property(str, notify=recapChanged)
+    def recapMarkdown(self) -> str:
+        return self._recap_markdown
+
+    @Property(str, notify=recapChanged)
+    def lastHtmlReportPath(self) -> str:
+        return self._last_html_report_path
 
     @Slot(str)
     def openRepository(self, value: str) -> None:
@@ -610,6 +636,170 @@ class GuiController(QObject):
             lambda reporter, token: self._facade.generate_resume(request),
             self._apply_report,
         )
+
+    @Slot("QVariantMap")
+    def generateRecap(self, values: dict[str, Any]) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+        person = self._optional_text(values.get("person"))
+        window = self._optional_text(values.get("window")) or "7d"
+        language = str(values.get("language", "zh-CN"))
+        export_html = bool(values.get("exportHtml", False))
+        open_html = bool(values.get("openHtml", False))
+
+        def on_success(result: dict[str, Any]) -> None:
+            self._recap_markdown = str(result.get("markdown") or "")
+            html_path = str(result.get("htmlPath") or "")
+            self._last_html_report_path = html_path
+            self.recapChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit(
+                f"Recap ready ({html_path})" if html_path else "Recap generated"
+            )
+
+        self._submit(
+            path,
+            "recap",
+            False,
+            lambda reporter, token: self._facade.generate_recap(
+                path,
+                person_selector=person,
+                window=window,
+                language=language,
+                export_html=export_html or open_html,
+                progress=reporter,
+                cancellation=token,
+            ),
+            on_success,
+        )
+
+    @Slot("QVariantMap")
+    def generateBrag(self, values: dict[str, Any]) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+        person = self._optional_text(values.get("person"))
+        year_text = self._optional_text(values.get("year"))
+        year = int(year_text) if year_text and year_text.isdigit() else None
+        quarter = self._optional_text(values.get("quarter"))
+        language = str(values.get("language", "zh-CN"))
+        export_html = bool(values.get("exportHtml", False))
+        open_html = bool(values.get("openHtml", False))
+
+        def on_success(result: dict[str, Any]) -> None:
+            self._recap_markdown = str(result.get("markdown") or "")
+            html_path = str(result.get("htmlPath") or "")
+            self._last_html_report_path = html_path
+            self.recapChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit(
+                f"Brag document ready ({html_path})"
+                if html_path
+                else "Brag document generated"
+            )
+
+        self._submit(
+            path,
+            "brag",
+            False,
+            lambda reporter, token: self._facade.generate_brag(
+                path,
+                person_selector=person,
+                year=year,
+                quarter=quarter,
+                language=language,
+                export_html=export_html or open_html,
+                progress=reporter,
+                cancellation=token,
+            ),
+            on_success,
+        )
+
+    @Slot()
+    def refreshOutcomes(self) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+
+        def on_success(result: dict[str, Any]) -> None:
+            rows = [
+                {
+                    **item,
+                    "evidenceSummary": ", ".join(item.get("evidenceIds", [])),
+                }
+                for item in result.get("outcomes", [])
+            ]
+            self._outcomes_model.set_rows(rows)
+            self.outcomesChanged.emit()
+
+        self._submit(
+            path,
+            "list_outcomes",
+            False,
+            lambda reporter, token: self._facade.list_outcomes(path),
+            on_success,
+        )
+
+    @Slot("QVariantMap")
+    def addOutcome(self, values: dict[str, Any]) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+        evidence_ids = self._split_values(str(values.get("evidenceIds", "")))
+        tags = self._split_values(str(values.get("tags", "")))
+        verify_ev = bool(values.get("verifyEvidence", True))
+
+        def on_success(result: dict[str, Any]) -> None:
+            added_id = str((result.get("outcome") or {}).get("id") or "")
+            self.notification.emit(f"Saved outcome {added_id}")
+            self.refreshOutcomes()
+
+        self._submit(
+            path,
+            "add_outcome",
+            True,
+            lambda reporter, token: self._facade.add_outcome(
+                path,
+                text=str(values.get("text", "")),
+                source=str(values.get("source", "")),
+                verified_by=str(values.get("verifiedBy", "")),
+                verified_at=self._optional_text(values.get("verifiedAt")),
+                evidence_ids=evidence_ids,
+                tags=tags,
+                verify_evidence=verify_ev,
+            ),
+            on_success,
+        )
+
+    @Slot(str)
+    def removeOutcome(self, outcome_id: str) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+
+        def on_success(result: dict[str, Any]) -> None:
+            self.notification.emit(f"Removed outcome {result.get('removedId', '')}")
+            self.refreshOutcomes()
+
+        self._submit(
+            path,
+            "remove_outcome",
+            True,
+            lambda reporter, token: self._facade.remove_outcome(path, outcome_id.strip()),
+            on_success,
+        )
+
+    @Slot(str)
+    def openLocalReport(self, file_path: str) -> None:
+        cleaned = file_path.strip()
+        if not cleaned:
+            return
+        target = Path(cleaned).expanduser().resolve()
+        if target.is_file():
+            webbrowser.open(target.as_uri())
 
     @Slot()
     def testProvider(self) -> None:

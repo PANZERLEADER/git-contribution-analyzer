@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+from datetime import date
+from pathlib import Path
 from typing import Any
 
 from git_contribution_analyzer.adapters.git.repository_discovery import discover_repository
 from git_contribution_analyzer.adapters.llm.registry import build_provider
+from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
+from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
+from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
 from git_contribution_analyzer.adapters.workspace.config import load_config
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.ranking_config import load_ranking_config
@@ -35,9 +40,11 @@ from git_contribution_analyzer.application.use_cases.compare_assessment_runs imp
     compare_assessment_runs,
 )
 from git_contribution_analyzer.application.use_cases.export_report import export_report
+from git_contribution_analyzer.application.use_cases.generate_brag import generate_brag
 from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
     generate_portfolio_resume,
 )
+from git_contribution_analyzer.application.use_cases.generate_recap import generate_recap
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
 from git_contribution_analyzer.application.use_cases.get_portfolio_status import (
     get_portfolio_status,
@@ -54,6 +61,11 @@ from git_contribution_analyzer.application.use_cases.manage_identity_merges impo
     merge_identities,
     preview_identity_merge,
     unmerge_identities,
+)
+from git_contribution_analyzer.application.use_cases.manage_outcomes import (
+    add_outcome,
+    list_outcomes,
+    remove_outcome,
 )
 from git_contribution_analyzer.application.use_cases.manage_structural_baselines import (
     default_structural_cutoff,
@@ -315,6 +327,112 @@ class GuiApplicationFacade:
             llm_provider=provider,
             allow_llm_fallback=allow_fallback,
         )
+
+    def generate_recap(
+        self,
+        path: Any,
+        *,
+        person_selector: str | None = None,
+        window: str | None = "7d",
+        language: str = "zh-CN",
+        export_html: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        repo_path = Path(path)
+        data = generate_recap(
+            repo_path,
+            person_selector=person_selector or None,
+            window=window or "7d",
+            auto_sync=False,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+        report = data["report"]
+        markdown = render_recap_markdown(report, language=language)
+        html_path: str | None = None
+        if export_html:
+            repository = discover_repository(repo_path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            label = str(report["window"]["label"]).replace("/", "-")
+            target = layout.reports / f"recap-{label}.html"
+            target.write_text(
+                render_html_report(report, language=language),
+                encoding="utf-8",
+                newline="\n",
+            )
+            html_path = str(target)
+        return {"report": report, "markdown": markdown, "htmlPath": html_path}
+
+    def generate_brag(
+        self,
+        path: Any,
+        *,
+        person_selector: str | None = None,
+        year: int | None = None,
+        quarter: str | None = None,
+        language: str = "zh-CN",
+        export_html: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        repo_path = Path(path)
+        data = generate_brag(
+            repo_path,
+            person_selector=person_selector or None,
+            year=year,
+            quarter=quarter or None,
+            auto_sync=False,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+        report = data["report"]
+        markdown = render_brag_markdown(report, language=language)
+        html_path: str | None = None
+        if export_html:
+            repository = discover_repository(repo_path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            label = str(report["period"]["label"]).replace("/", "-")
+            target = layout.reports / f"brag-{label}.html"
+            target.write_text(
+                render_html_report(report, language=language),
+                encoding="utf-8",
+                newline="\n",
+            )
+            html_path = str(target)
+        return {"report": report, "markdown": markdown, "htmlPath": html_path}
+
+    def list_outcomes(self, path: Any) -> dict[str, Any]:
+        return list_outcomes(Path(path))
+
+    def add_outcome(
+        self,
+        path: Any,
+        *,
+        text: str,
+        source: str,
+        verified_by: str,
+        verified_at: str | None = None,
+        evidence_ids: tuple[str, ...] = (),
+        tags: tuple[str, ...] = (),
+        verify_evidence: bool = True,
+    ) -> dict[str, Any]:
+        parsed_date = date.fromisoformat(verified_at) if verified_at else None
+        return add_outcome(
+            Path(path),
+            text=text,
+            source=source,
+            verified_by=verified_by,
+            verified_at=parsed_date,
+            evidence_ids=evidence_ids,
+            tags=tags,
+            verify_evidence=verify_evidence,
+        )
+
+    def remove_outcome(self, path: Any, outcome_id: str) -> dict[str, Any]:
+        return remove_outcome(Path(path), outcome_id=outcome_id)
 
     def list_providers(self, path: Any) -> dict[str, Any]:
         return list_providers(path)

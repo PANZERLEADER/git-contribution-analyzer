@@ -47,11 +47,13 @@ ApplicationWindow {
         id: exportDialog
         title: qsTr("Export report")
         fileMode: FileDialog.SaveFile
-        nameFilters: exportFormat === "csv"
-            ? [qsTr("CSV files (*.csv)")]
-            : exportFormat === "json"
-              ? [qsTr("JSON files (*.json)")]
-              : [qsTr("Markdown files (*.md)")]
+        nameFilters: exportFormat === "html"
+            ? [qsTr("HTML files (*.html)")]
+            : exportFormat === "csv"
+              ? [qsTr("CSV files (*.csv)")]
+              : exportFormat === "json"
+                ? [qsTr("JSON files (*.json)")]
+                : [qsTr("Markdown files (*.md)")]
         onAccepted: gca.exportRun(exportRunId, exportFormat, selectedFile.toString(), false, false)
     }
 
@@ -161,6 +163,8 @@ ApplicationWindow {
                         {label: qsTr("Work items"), shortLabel: "W"},
                         {label: qsTr("Runs"), shortLabel: "R"},
                         {label: qsTr("Resume"), shortLabel: "CV"},
+                        {label: qsTr("Recap & Brag"), shortLabel: "RB"},
+                        {label: qsTr("Outcomes"), shortLabel: "OC"},
                         {label: qsTr("Settings"), shortLabel: "S"}
                     ]
 
@@ -851,7 +855,7 @@ ApplicationWindow {
                         }
                         RowLayout {
                             TextField { id: exportId; placeholderText: qsTr("Run ID"); text: gca.currentRunId; Layout.fillWidth: true }
-                            ComboBox { id: exportType; model: ["markdown", "json", "csv"] }
+                            ComboBox { id: exportType; model: ["html", "markdown", "json", "csv"] }
                             Button {
                                 text: qsTr("Export")
                                 onClicked: {
@@ -940,6 +944,144 @@ ApplicationWindow {
                                 font.family: "monospace"
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 360
+                            }
+                        }
+                    }
+
+                    // Recap & Brag Document
+                    ScrollView {
+                        contentWidth: availableWidth
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 14
+                            anchors.margins: 28
+                            Label { text: qsTr("Recap & Brag Document"); font.pixelSize: 24; font.bold: true }
+                            GridLayout {
+                                columns: width < 780 ? 1 : 2
+                                Layout.fillWidth: true
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Person (blank = local git user)") }
+                                    TextField { id: recapPerson; Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Recap window") }
+                                    ComboBox {
+                                        id: recapWindow
+                                        model: ["today", "yesterday", "7d", "14d", "30d", "week", "month", "quarter"]
+                                        currentIndex: 2
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Brag year / quarter (e.g. 2026 or 2026-Q3)") }
+                                    TextField { id: bragPeriodInput; placeholderText: "2026"; Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Language") }
+                                    ComboBox { id: recapLanguage; model: ["zh-CN", "en-US"]; Layout.fillWidth: true }
+                                }
+                            }
+                            RowLayout {
+                                CheckBox { id: recapOpenHtml; text: qsTr("Export & open interactive HTML"); checked: true }
+                                Item { Layout.fillWidth: true }
+                                Button {
+                                    text: qsTr("Generate Recap")
+                                    enabled: gca.workspaceInitialized && !gca.busy
+                                    onClicked: gca.generateRecap({
+                                        person: recapPerson.text,
+                                        window: recapWindow.currentText,
+                                        language: recapLanguage.currentText,
+                                        exportHtml: recapOpenHtml.checked,
+                                        openHtml: recapOpenHtml.checked
+                                    })
+                                }
+                                Button {
+                                    text: qsTr("Generate Brag Doc")
+                                    enabled: gca.workspaceInitialized && !gca.busy
+                                    onClicked: {
+                                        var pText = bragPeriodInput.text.trim()
+                                        var isQuarter = pText.indexOf("-Q") !== -1 || pText.indexOf("-q") !== -1
+                                        gca.generateBrag({
+                                            person: recapPerson.text,
+                                            year: isQuarter ? "" : pText,
+                                            quarter: isQuarter ? pText : "",
+                                            language: recapLanguage.currentText,
+                                            exportHtml: recapOpenHtml.checked,
+                                            openHtml: recapOpenHtml.checked
+                                        })
+                                    }
+                                }
+                                Button {
+                                    text: qsTr("Open Last HTML")
+                                    enabled: gca.lastHtmlReportPath.length > 0
+                                    onClicked: gca.openLocalReport(gca.lastHtmlReportPath)
+                                }
+                            }
+                            TextArea {
+                                text: gca.recapMarkdown
+                                readOnly: true
+                                wrapMode: TextEdit.Wrap
+                                font.family: "monospace"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 380
+                            }
+                        }
+                    }
+
+                    // Outcomes Ledger
+                    ColumnLayout {
+                        spacing: 14
+                        Layout.margins: 28
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Label { text: qsTr("Verified Outcomes Ledger"); font.pixelSize: 24; font.bold: true; Layout.fillWidth: true }
+                            Button { text: qsTr("Refresh"); enabled: gca.workspaceInitialized; onClicked: gca.refreshOutcomes() }
+                        }
+                        GridLayout {
+                            columns: width < 780 ? 1 : 2
+                            Layout.fillWidth: true
+                            TextField { id: outcomeText; placeholderText: qsTr("Verified metric / outcome text"); Layout.fillWidth: true }
+                            TextField { id: outcomeSource; placeholderText: qsTr("Source document (e.g. benchmark-2026.md)"); Layout.fillWidth: true }
+                            TextField { id: outcomeVerifier; placeholderText: qsTr("Verified by (e.g. tech-lead)"); Layout.fillWidth: true }
+                            TextField { id: outcomeEvidence; placeholderText: qsTr("Evidence IDs (comma-separated EV-xxx)"); Layout.fillWidth: true }
+                        }
+                        RowLayout {
+                            CheckBox { id: outcomeVerifyEv; text: qsTr("Verify evidence IDs exist"); checked: true }
+                            Item { Layout.fillWidth: true }
+                            Button {
+                                text: qsTr("Add Outcome")
+                                enabled: gca.workspaceInitialized && !gca.busy
+                                onClicked: gca.addOutcome({
+                                    text: outcomeText.text,
+                                    source: outcomeSource.text,
+                                    verifiedBy: outcomeVerifier.text,
+                                    evidenceIds: outcomeEvidence.text,
+                                    verifyEvidence: outcomeVerifyEv.checked
+                                })
+                            }
+                        }
+                        ListView {
+                            model: gca.outcomesModel
+                            clip: true
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            delegate: Rectangle {
+                                required property var model
+                                width: ListView.view.width
+                                height: 54
+                                color: index % 2 ? palette.alternateBase : palette.base
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    Label { text: model.id || ""; font.bold: true; Layout.preferredWidth: 80 }
+                                    Label { text: model.text || ""; elide: Text.ElideRight; Layout.fillWidth: true }
+                                    Label { text: model.evidenceSummary || ""; color: palette.mid; Layout.preferredWidth: 150; elide: Text.ElideRight }
+                                    Button { text: qsTr("Remove"); onClicked: gca.removeOutcome(model.id || "") }
+                                }
                             }
                         }
                     }
