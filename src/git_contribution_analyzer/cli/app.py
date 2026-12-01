@@ -11,6 +11,11 @@ from git_contribution_analyzer.adapters.git.repository_discovery import discover
 from git_contribution_analyzer.adapters.llm.registry import (
     build_provider,
 )
+from git_contribution_analyzer.adapters.mcp.installer import (
+    SUPPORTED_AGENT_TARGETS,
+    install_agent_mcp_config,
+)
+from git_contribution_analyzer.adapters.mcp.server import run_stdio_server
 from git_contribution_analyzer.adapters.outcomes.yaml_loader import load_verified_outcomes
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
@@ -992,6 +997,104 @@ def recap_command(
         )
         return
     typer.echo(rendered, nl=False)
+
+
+@app.command("serve")
+def serve_command(
+    mcp: Annotated[
+        bool,
+        typer.Option("--mcp", help="Run the read-only stdio MCP JSON-RPC 2.0 server."),
+    ] = False,
+    workspace: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--workspace",
+            help="Repeatable allowed workspace root directory for read-only MCP access.",
+        ),
+    ] = None,
+) -> None:
+    """Start the local read-only MCP stdio server for AI coding agents."""
+    try:
+        if not mcp:
+            raise ConfigurationError("Pass --mcp to start the read-only MCP stdio server")
+        roots = tuple(workspace) if workspace else (Path.cwd(),)
+        resolved_roots: list[Path] = []
+        for root in roots:
+            resolved = root.expanduser().resolve()
+            if not resolved.is_dir():
+                raise ConfigurationError(f"Workspace root does not exist: {root}")
+            resolved_roots.append(resolved)
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+    exit_code = run_stdio_server(tuple(resolved_roots))
+    if exit_code != 0:
+        raise typer.Exit(code=exit_code)
+
+
+@app.command("install-agent")
+def install_agent_command(
+    target: Annotated[
+        str | None,
+        typer.Option(
+            "--target",
+            help=f"Target AI agent client: {'|'.join(SUPPORTED_AGENT_TARGETS)}.",
+        ),
+    ] = None,
+    workspace: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--workspace",
+            help="Repeatable workspace directory to authorize for GCA MCP access.",
+        ),
+    ] = None,
+    command: Annotated[
+        str,
+        typer.Option("--command", help="Executable name or path used to launch GCA."),
+    ] = "gca",
+    config_path: Annotated[
+        Path | None,
+        typer.Option("--config-path", help="Optional custom MCP config file path."),
+    ] = None,
+    apply: Annotated[
+        bool,
+        typer.Option(
+            "--apply",
+            help="Write and merge into the target config file (with automatic backup).",
+        ),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Preview (dry-run by default) or apply GCA MCP config for AI coding agents."""
+    try:
+        if not target:
+            raise ConfigurationError("--target is required")
+        roots = tuple(workspace) if workspace else (Path.cwd(),)
+        result = install_agent_mcp_config(
+            target=target,
+            workspaces=roots,
+            command=command,
+            config_path=config_path,
+            apply=apply,
+        )
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+
+    if json_output:
+        emit_json(CommandEnvelope(command="install-agent", data=result.to_dict()))
+        return
+    if result.applied:
+        backup_note = f" (backup: {result.backup_path})" if result.backup_path else ""
+        emit_human(
+            f"Applied GCA MCP config for '{result.target}' to {result.config_path}{backup_note}."
+        )
+        return
+    emit_human(
+        f"# Dry-run preview for '{result.target}' ({result.config_path})\n"
+        f"# Re-run with --apply to write this configuration.\n\n"
+        f"{result.snippet}"
+    )
 
 
 @app.command("uninit")
