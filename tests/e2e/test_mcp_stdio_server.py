@@ -96,7 +96,27 @@ def test_mcp_stdio_server_subprocess_all_six_tools(tmp_path: Path) -> None:
 
         tools_res = _rpc_call(proc, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = {tool["name"] for tool in tools_res["result"]["tools"]}
-        assert len(names) == 6
+        assert len(names) == 7
+        assert {
+            "gca_workspace_overview",
+            "gca_portfolio_status",
+            "gca_portfolio_summary",
+            "gca_get_evidence",
+            "gca_generate_recap",
+            "gca_generate_portfolio_resume",
+            "gca_verify_citations",
+        }.issubset(names)
+
+        # Prompts and resources capability check
+        prompts_res = _rpc_call(proc, {"jsonrpc": "2.0", "id": 21, "method": "prompts/list"})
+        prompt_names = {p["name"] for p in prompts_res["result"]["prompts"]}
+        assert {"standup-recap", "weekly-report", "brag-doc", "audit-resume-claims"}.issubset(
+            prompt_names
+        )
+        resources_res = _rpc_call(proc, {"jsonrpc": "2.0", "id": 22, "method": "resources/list"})
+        resource_uris = {r["uri"] for r in resources_res["result"]["resources"]}
+        assert "gca://workspace/overview" in resource_uris
+        assert "gca://workspace/outcomes-template" in resource_uris
 
         # 2. Tool 1: gca_portfolio_status
         status_res = _rpc_call(

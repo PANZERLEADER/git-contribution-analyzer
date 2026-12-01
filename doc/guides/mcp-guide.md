@@ -43,16 +43,32 @@ If you run GCA via `uvx` or a custom binary path, pass `--command`:
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 
-## Exposed Read-Only Tools
+## Exposed Read-Only Tools (Single Repo & Portfolio)
+
+All tools accept either a single Git repository or a portfolio directory (defaulting to the first
+configured `--workspace` root) and infer `person` automatically from local `git config user.email`
+or a unique portfolio identity when omitted:
 
 | Tool | Purpose | Key Inputs |
 |---|---|---|
-| `gca_portfolio_status` | Inspect portfolio member repos, index health, and runs (no host paths) | `portfolioDir` |
-| `gca_portfolio_summary` | Deterministic cross-repo contribution summary (emails redacted) | `portfolioDir`, `person`, `since?`, `until?` |
-| `gca_get_evidence` | Search persisted `EV-xxx` / `<repoKey>:EV-xxx` evidence metadata (no diffs) | `targetDir`, `evidenceId?`, `query?`, `limit?` |
-| `gca_generate_recap` | Daily/weekly/monthly/quarterly recap (`today`, `yesterday`, `7d`, `week`, `month`, `quarter`) | `targetDir`, `person`, `window?`, `since?`, `until?`, `language?` |
-| `gca_generate_portfolio_resume` | Evidence-backed cross-project resume draft with claim-strength ceilings | `portfolioDir`, `person`, `targetRole?`, `language?`, `style?` |
-| `gca_verify_citations` | Offline check for bare `EV-xxx`, unknown repos, or missing evidence IDs | `portfolioDir`, `markdownText`, `runId?` |
+| `gca_workspace_overview` | Auto-detect single repository or portfolio status (no host paths) | `targetDir?` |
+| `gca_portfolio_status` | Inspect portfolio or single-repo index health and persisted runs | `portfolioDir?`, `targetDir?` |
+| `gca_portfolio_summary` | Deterministic summary (emails redacted, delivered vs authored-only) | `portfolioDir?`, `targetDir?`, `person?`, `since?`, `until?` |
+| `gca_get_evidence` | Search persisted `EV-xxx` / `<repoKey>:EV-xxx` evidence metadata (no diffs) | `targetDir?`, `evidenceId?`, `query?`, `limit?` |
+| `gca_generate_recap` | Daily/weekly/monthly/quarterly recap (`today`, `yesterday`, `7d`, `week`, `month`, `quarter`) | `targetDir?`, `person?`, `window?`, `since?`, `until?`, `language?` |
+| `gca_generate_portfolio_resume` | Evidence-backed resume for portfolio or single repo under claim ceilings | `portfolioDir?`, `targetDir?`, `person?`, `targetRole?`, `language?`, `style?` |
+| `gca_verify_citations` | Offline check for portfolio (`<repoKey>:EV-xxx`) or single-repo (`EV-xxx`) citations | `portfolioDir?`, `targetDir?`, `markdownText`, `runId?` |
+
+## Built-In MCP Prompts & Read-Only Resources (`0.8.0`)
+
+- **Prompts (`prompts/list`, `prompts/get`)**:
+  - `standup-recap`: Daily standup summary separating landed vs unmerged work.
+  - `weekly-report`: 7-day engineering recap with evidence IDs and `outcomes.yml` suggestions.
+  - `brag-doc`: Quarterly/annual Brag Document workflow grounded in deterministic evidence.
+  - `audit-resume-claims`: Audit resume or review drafts via `gca_verify_citations`.
+- **Resources (`resources/list`, `resources/read`)**:
+  - `gca://workspace/overview`: Sanitized JSON inventory of allowlisted workspaces (no host paths).
+  - `gca://workspace/outcomes-template`: Schema-compliant `outcomes.yml` template with `evidenceIds` & `tags`.
 
 ## Manual Client Configuration
 

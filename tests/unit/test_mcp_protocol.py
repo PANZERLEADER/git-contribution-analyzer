@@ -108,11 +108,12 @@ def test_mcp_protocol_handshake_and_error_codes(tmp_path: Path) -> None:
     pong = handler.handle_message({"jsonrpc": "2.0", "id": 3, "method": "ping"})
     assert pong == {"jsonrpc": "2.0", "id": 3, "result": {}}
 
-    # tools/list exposes all 6 read-only tools
+    # tools/list exposes all 7 read-only tools
     listed = handler.handle_message({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
     assert listed is not None
     tool_names = [tool["name"] for tool in listed["result"]["tools"]]
     assert tool_names == [
+        "gca_workspace_overview",
         "gca_portfolio_status",
         "gca_portfolio_summary",
         "gca_get_evidence",
@@ -122,7 +123,7 @@ def test_mcp_protocol_handshake_and_error_codes(tmp_path: Path) -> None:
     ]
 
     # Unknown method / unknown tool / invalid arguments
-    unk_method = handler.handle_message({"jsonrpc": "2.0", "id": 5, "method": "resources/read"})
+    unk_method = handler.handle_message({"jsonrpc": "2.0", "id": 5, "method": "gca/unknown_method"})
     assert unk_method is not None
     assert unk_method["error"]["code"] == JSONRPC_METHOD_NOT_FOUND
 

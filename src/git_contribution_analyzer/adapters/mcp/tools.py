@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -8,11 +9,17 @@ from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_resume_markdown,
 )
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
+from git_contribution_analyzer.adapters.reporting.resume_markdown import render_resume_markdown
 from git_contribution_analyzer.adapters.storage.sqlite.analysis import SqliteAnalysisStore
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.portfolio_workspace import FilePortfolioStore
+from git_contribution_analyzer.application.services.default_person import (
+    resolve_portfolio_default_person,
+    resolve_repo_default_person,
+)
 from git_contribution_analyzer.application.services.time_boundaries import parse_boundaries
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
+from git_contribution_analyzer.application.use_cases.assess_work import assess_work
 from git_contribution_analyzer.application.use_cases.generate_portfolio_recap import (
     generate_portfolio_recap,
 )
@@ -20,9 +27,11 @@ from git_contribution_analyzer.application.use_cases.generate_portfolio_resume i
     generate_portfolio_resume,
 )
 from git_contribution_analyzer.application.use_cases.generate_recap import generate_recap
+from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
 from git_contribution_analyzer.application.use_cases.get_portfolio_status import (
     get_portfolio_status,
 )
+from git_contribution_analyzer.application.use_cases.get_status import get_status
 from git_contribution_analyzer.application.use_cases.verify_portfolio import (
     _collect_evidence_index,
     verify_portfolio,
@@ -32,6 +41,8 @@ from git_contribution_analyzer.domain.models.analysis import AnalysisFilters
 from git_contribution_analyzer.domain.services.portfolio_verifier import (
     verify_portfolio_markdown_references,
 )
+
+_SINGLE_REPO_EVIDENCE_RE = re.compile(r"\bEV-[A-Za-z0-9_-]+\b")
 
 
 class WorkspaceAccessError(ConfigurationError):
@@ -48,9 +59,14 @@ class WorkspaceSandbox:
     def allowed_roots(self) -> tuple[Path, ...]:
         return self._roots
 
-    def resolve_directory(self, raw_path: str) -> Path:
+    def resolve_directory(self, raw_path: str | None) -> Path:
         if not self._roots:
             raise WorkspaceAccessError("MCP server has no configured workspace allowlist")
+        if raw_path is None:
+            resolved = self._roots[0]
+            if not resolved.is_dir():
+                raise WorkspaceAccessError("Default workspace root does not exist")
+            return resolved
         text = raw_path.strip()
         if not text:
             raise WorkspaceAccessError("Directory path must be non-empty")
@@ -98,6 +114,51 @@ def _sanitize_portfolio_summary(report: dict[str, Any]) -> dict[str, Any]:
     return sanitized
 
 
+def _sanitize_single_repo_assessment(report: dict[str, Any]) -> dict[str, Any]:
+    """移除单仓评估报告中的原始邮箱与本机路径, 保证 MCP 输出隐私安全."""
+    sanitized = dict(report)
+    sanitized.pop("repository", None)
+    selection = report.get("selection")
+    if isinstance(selection, dict):
+        clean_selection = dict(selection)
+        clean_selection["requestedSelectors"] = []
+        sanitized["selection"] = clean_selection
+    parameters = report.get("parameters")
+    if isinstance(parameters, dict):
+        clean_params = dict(parameters)
+        if "people" in clean_params:
+            clean_params["people"] = []
+        sanitized["parameters"] = clean_params
+    subjects = report.get("subjects")
+    if isinstance(subjects, list):
+        clean_subjects: list[dict[str, Any]] = []
+        for subject in subjects:
+            if not isinstance(subject, dict):
+                continue
+            item = dict(subject)
+            person = item.get("person")
+            if isinstance(person, dict):
+                item["person"] = {
+                    "id": person.get("id"),
+                    "name": person.get("name"),
+                }
+            clean_subjects.append(item)
+        sanitized["subjects"] = clean_subjects
+    return sanitized
+
+
+def _sanitize_single_repo_status(repo_dir: Path) -> dict[str, Any]:
+    raw = get_status(repo_dir)
+    return {
+        "mode": "REPOSITORY",
+        "repositoryName": repo_dir.name,
+        "workspaceInitialized": bool(raw.get("workspaceInitialized")),
+        "databaseHealthy": bool(raw.get("databaseHealthy")),
+        "defaultBranch": raw.get("defaultBranch"),
+        "counts": dict(raw.get("counts") or {}),
+    }
+
+
 def _collect_repo_evidence(
     repo_key: str,
     repo_path: Path,
@@ -138,35 +199,96 @@ def _is_portfolio_dir(target: Path) -> bool:
     return (target / "portfolio.yml").is_file()
 
 
+def _resolve_target_person(target_dir: Path, explicit: str | None) -> str:
+    if explicit:
+        return explicit
+    if _is_portfolio_dir(target_dir):
+        return resolve_portfolio_default_person(target_dir)
+    return resolve_repo_default_person(target_dir)
+
+
+def _verify_single_repo_markdown(
+    repo_dir: Path,
+    markdown_text: str,
+) -> dict[str, Any]:
+    records = _collect_repo_evidence(repo_dir.name, repo_dir, qualify=False)
+    valid_ids = {str(item["evidenceId"]) for item in records}
+    refs = _SINGLE_REPO_EVIDENCE_RE.findall(markdown_text)
+    issues: list[dict[str, str]] = []
+    for ref in refs:
+        if ref not in valid_ids:
+            issues.append(
+                {
+                    "code": "UNKNOWN_EVIDENCE_ID",
+                    "message": f"Evidence ID not found in indexed repository runs: {ref}",
+                    "location": ref,
+                }
+            )
+    return {
+        "ok": not issues,
+        "scope": "REPOSITORY",
+        "checkedEvidenceReferences": len(refs),
+        "issues": issues,
+    }
+
+
 def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, ...]:
-    """构建 6 个只读、隐私脱敏、受路径白名单保护的 MCP 工具."""
+    """构建 7 个只读、隐私脱敏、同时兼容单仓与多仓的 MCP 工具."""
+
+    def handle_workspace_overview(args: dict[str, Any]) -> dict[str, Any]:
+        target_dir = sandbox.resolve_directory(_optional_str(args, "targetDir"))
+        if _is_portfolio_dir(target_dir):
+            status = get_portfolio_status(target_dir)
+            return {"mode": "PORTFOLIO", **status}
+        return _sanitize_single_repo_status(target_dir)
 
     def handle_portfolio_status(args: dict[str, Any]) -> dict[str, Any]:
-        portfolio_dir = sandbox.resolve_directory(_require_str(args, "portfolioDir"))
-        return get_portfolio_status(portfolio_dir)
+        target_dir = sandbox.resolve_directory(
+            _optional_str(args, "portfolioDir") or _optional_str(args, "targetDir")
+        )
+        if _is_portfolio_dir(target_dir):
+            return get_portfolio_status(target_dir)
+        return _sanitize_single_repo_status(target_dir)
 
     def handle_portfolio_summary(args: dict[str, Any]) -> dict[str, Any]:
-        portfolio_dir = sandbox.resolve_directory(_require_str(args, "portfolioDir"))
-        person = _require_str(args, "person")
+        target_dir = sandbox.resolve_directory(
+            _optional_str(args, "portfolioDir") or _optional_str(args, "targetDir")
+        )
+        person = _resolve_target_person(target_dir, _optional_str(args, "person"))
         since_dt, until_dt = parse_boundaries(
             _optional_str(args, "since"),
             _optional_str(args, "until"),
         )
-        result = assess_portfolio(
-            portfolio_dir,
-            person_selector=person,
+        if _is_portfolio_dir(target_dir):
+            result = assess_portfolio(
+                target_dir,
+                person_selector=person,
+                filters=AnalysisFilters(since=since_dt, until=until_dt),
+                refresh=False,
+            )
+            return {
+                "scope": "PORTFOLIO",
+                "runId": result["runId"],
+                "status": result["status"],
+                "failed": result["failed"],
+                "report": _sanitize_portfolio_summary(result["report"]),
+            }
+        assessment = assess_work(
+            target_dir,
+            person_selectors=(person,),
             filters=AnalysisFilters(since=since_dt, until=until_dt),
-            refresh=False,
+            llm_provider=None,
         )
         return {
-            "runId": result["runId"],
-            "status": result["status"],
-            "failed": result["failed"],
-            "report": _sanitize_portfolio_summary(result["report"]),
+            "scope": "REPOSITORY",
+            "runId": assessment.get("runId"),
+            "status": "COMPLETED",
+            "failed": [],
+            "report": _sanitize_single_repo_assessment(assessment),
         }
 
     def handle_get_evidence(args: dict[str, Any]) -> dict[str, Any]:
-        target_dir = sandbox.resolve_directory(_require_str(args, "targetDir"))
+        target_dir = sandbox.resolve_directory(_optional_str(args, "targetDir"))
         evidence_id = _optional_str(args, "evidenceId")
         query = _optional_str(args, "query")
         raw_limit = args.get("limit", 25)
@@ -216,8 +338,8 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
         }
 
     def handle_generate_recap(args: dict[str, Any]) -> dict[str, Any]:
-        target_dir = sandbox.resolve_directory(_require_str(args, "targetDir"))
-        person = _require_str(args, "person")
+        target_dir = sandbox.resolve_directory(_optional_str(args, "targetDir"))
+        person = _resolve_target_person(target_dir, _optional_str(args, "person"))
         window = _optional_str(args, "window")
         since_dt, until_dt = parse_boundaries(
             _optional_str(args, "since"),
@@ -256,8 +378,10 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
         }
 
     def handle_generate_portfolio_resume(args: dict[str, Any]) -> dict[str, Any]:
-        portfolio_dir = sandbox.resolve_directory(_require_str(args, "portfolioDir"))
-        person = _require_str(args, "person")
+        target_dir = sandbox.resolve_directory(
+            _optional_str(args, "portfolioDir") or _optional_str(args, "targetDir")
+        )
+        person = _resolve_target_person(target_dir, _optional_str(args, "person"))
         target_role = _optional_str(args, "targetRole") or ""
         language = _optional_str(args, "language") or "zh-CN"
         style = _optional_str(args, "style") or "star"
@@ -270,31 +394,59 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
             _optional_str(args, "until"),
         )
 
-        res = generate_portfolio_resume(
-            portfolio_dir,
+        if _is_portfolio_dir(target_dir):
+            res = generate_portfolio_resume(
+                target_dir,
+                person_selector=person,
+                filters=AnalysisFilters(since=since_dt, until=until_dt),
+                target_role=target_role,
+                language=language,
+                style=style,
+                max_bullets_per_group=max_bullets,
+                include_pending=include_pending,
+                refresh=False,
+            )
+            report = res["report"]
+            return {
+                "scope": "PORTFOLIO",
+                "runId": res["runId"],
+                "status": res["status"],
+                "report": report,
+                "markdown": render_portfolio_resume_markdown(report),
+            }
+
+        single_report = generate_resume(
+            target_dir,
             person_selector=person,
             filters=AnalysisFilters(since=since_dt, until=until_dt),
             target_role=target_role,
             language=language,
             style=style,
-            max_bullets_per_group=max_bullets,
+            max_bullets=max_bullets,
             include_pending=include_pending,
-            refresh=False,
+            llm_provider=None,
         )
-        report = res["report"]
+        sanitized_single = dict(single_report)
+        sanitized_single.pop("repository", None)
         return {
-            "runId": res["runId"],
-            "status": res["status"],
-            "report": report,
-            "markdown": render_portfolio_resume_markdown(report),
+            "scope": "REPOSITORY",
+            "runId": single_report.get("runId"),
+            "status": "COMPLETED",
+            "report": sanitized_single,
+            "markdown": render_resume_markdown(single_report),
         }
 
     def handle_verify_citations(args: dict[str, Any]) -> dict[str, Any]:
-        portfolio_dir = sandbox.resolve_directory(_require_str(args, "portfolioDir"))
+        target_dir = sandbox.resolve_directory(
+            _optional_str(args, "portfolioDir") or _optional_str(args, "targetDir")
+        )
         markdown_text = _require_str(args, "markdownText")
         run_id = _optional_str(args, "runId")
 
-        evidence_index = _collect_evidence_index(portfolio_dir)
+        if not _is_portfolio_dir(target_dir):
+            return _verify_single_repo_markdown(target_dir, markdown_text)
+
+        evidence_index = _collect_evidence_index(target_dir)
         md_check = verify_portfolio_markdown_references(markdown_text, evidence_index)
         issues: list[dict[str, Any]] = [
             {"code": i.code, "message": i.message, "location": i.location}
@@ -304,7 +456,7 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
 
         if run_id is not None:
             run_check = verify_portfolio(
-                portfolio_dir,
+                target_dir,
                 run_id=run_id,
                 evidence_index_override=evidence_index,
             )
@@ -313,25 +465,54 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
 
         return {
             "ok": not issues,
+            "scope": "PORTFOLIO",
             "checkedEvidenceReferences": checked_refs,
             "issues": issues,
         }
 
     return (
         McpToolDefinition(
-            name="gca_portfolio_status",
+            name="gca_workspace_overview",
             description=(
-                "Read-only inspection of a GCA portfolio workspace: member repositories, "
-                "index health, and persisted runs without exposing host paths."
+                "Read-only inspection of either a single Git repository or a GCA portfolio "
+                "inside allowed roots (auto-detects mode, omits host absolute paths)."
             ),
             input_schema={
                 "type": "object",
-                "required": ["portfolioDir"],
+                "properties": {
+                    "targetDir": {
+                        "type": "string",
+                        "description": (
+                            "Optional repository or portfolio directory "
+                            "(defaults to first allowed root)."
+                        ),
+                    }
+                },
+                "additionalProperties": False,
+            },
+            handler=handle_workspace_overview,
+        ),
+        McpToolDefinition(
+            name="gca_portfolio_status",
+            description=(
+                "Read-only inspection of a GCA portfolio or single repository workspace: "
+                "index health and persisted runs without exposing host paths."
+            ),
+            input_schema={
+                "type": "object",
                 "properties": {
                     "portfolioDir": {
                         "type": "string",
-                        "description": "Path to portfolio workspace inside allowed roots.",
-                    }
+                        "description": (
+                            "Path to portfolio or repository workspace inside allowed roots."
+                        ),
+                    },
+                    "targetDir": {
+                        "type": "string",
+                        "description": (
+                            "Alias for portfolioDir when inspecting a single repository."
+                        ),
+                    },
                 },
                 "additionalProperties": False,
             },
@@ -340,15 +521,14 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
         McpToolDefinition(
             name="gca_portfolio_summary",
             description=(
-                "Generate a deterministic cross-repository portfolio summary (no raw emails, "
-                "no source diffs). Delivered commits (LANDED+RELEASED) are separated from "
-                "AUTHORED_ONLY commits."
+                "Generate a deterministic contribution summary for a portfolio or single "
+                "repository (no raw emails, no source diffs; person defaults to local git user)."
             ),
             input_schema={
                 "type": "object",
-                "required": ["portfolioDir", "person"],
                 "properties": {
                     "portfolioDir": {"type": "string"},
+                    "targetDir": {"type": "string"},
                     "person": {"type": "string"},
                     "since": {"type": "string"},
                     "until": {"type": "string"},
@@ -365,7 +545,6 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
             ),
             input_schema={
                 "type": "object",
-                "required": ["targetDir"],
                 "properties": {
                     "targetDir": {"type": "string"},
                     "evidenceId": {"type": "string"},
@@ -384,7 +563,6 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
             ),
             input_schema={
                 "type": "object",
-                "required": ["targetDir", "person"],
                 "properties": {
                     "targetDir": {"type": "string"},
                     "person": {"type": "string"},
@@ -400,14 +578,14 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
         McpToolDefinition(
             name="gca_generate_portfolio_resume",
             description=(
-                "Generate an evidence-backed cross-project resume with <repoKey>:EV-xxx "
-                "citations, strict claim-strength ceilings, and no raw emails."
+                "Generate an evidence-backed resume for a portfolio or single repository "
+                "with strict claim-strength ceilings and no raw emails."
             ),
             input_schema={
                 "type": "object",
-                "required": ["portfolioDir", "person"],
                 "properties": {
                     "portfolioDir": {"type": "string"},
+                    "targetDir": {"type": "string"},
                     "person": {"type": "string"},
                     "targetRole": {"type": "string"},
                     "language": {"type": "string"},
@@ -424,14 +602,15 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
         McpToolDefinition(
             name="gca_verify_citations",
             description=(
-                "Verify that all evidence references in a markdown draft use valid "
-                "<repoKey>:EV-xxx citations matching persisted portfolio evidence."
+                "Verify that all evidence references in a markdown draft match persisted "
+                "portfolio (<repoKey>:EV-xxx) or single-repository (EV-xxx) evidence."
             ),
             input_schema={
                 "type": "object",
-                "required": ["portfolioDir", "markdownText"],
+                "required": ["markdownText"],
                 "properties": {
                     "portfolioDir": {"type": "string"},
+                    "targetDir": {"type": "string"},
                     "markdownText": {"type": "string"},
                     "runId": {"type": "string"},
                 },

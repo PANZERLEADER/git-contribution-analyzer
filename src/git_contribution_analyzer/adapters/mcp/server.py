@@ -6,6 +6,10 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
+from git_contribution_analyzer.adapters.mcp.prompts_resources import (
+    build_readonly_prompts,
+    build_readonly_resources,
+)
 from git_contribution_analyzer.adapters.mcp.protocol import McpProtocolHandler
 from git_contribution_analyzer.adapters.mcp.tools import WorkspaceSandbox, build_readonly_tools
 
@@ -31,7 +35,11 @@ def run_stdio_server(
         _configure_utf8_stdio(in_stream, out_stream)
 
     sandbox = WorkspaceSandbox(allowed_roots)
-    handler = McpProtocolHandler(build_readonly_tools(sandbox))
+    handler = McpProtocolHandler(
+        build_readonly_tools(sandbox),
+        prompts=build_readonly_prompts(),
+        resources=build_readonly_resources(sandbox),
+    )
 
     try:
         for raw_line in in_stream:

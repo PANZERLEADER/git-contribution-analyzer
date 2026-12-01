@@ -42,16 +42,31 @@ gca install-agent --target antigravity --workspace ./my-portfolio --apply
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 
-## 暴露的 6 个只读工具
+## 暴露的 7 个只读工具（全面兼容单仓与多仓）
+
+所有核心工具均支持自动识别普通单 Git 仓库或多仓 Portfolio 目录（缺省使用首个 `--workspace` 根目录），
+且 `person` 缺省时自动回落至本地 `git config user.email` 或唯一 Portfolio 身份：
 
 | 工具名 | 用途 | 核心参数 |
 |---|---|---|
-| `gca_portfolio_status` | 查看组合内成员仓索引健康与历史运行（无宿主机路径） | `portfolioDir` |
-| `gca_portfolio_summary` | 获取跨仓确定性贡献汇总（已脱敏邮箱，区分已交付与未合并） | `portfolioDir`, `person`, `since?`, `until?` |
-| `gca_get_evidence` | 检索单仓/多仓持久化证据摘要（`EV-xxx` 或 `<repoKey>:EV-xxx`，无源码 diff） | `targetDir`, `evidenceId?`, `query?`, `limit?` |
-| `gca_generate_recap` | 生成日报/周报/月报/季报复盘（`today`/`yesterday`/`7d`/`week`/`month`/`quarter`） | `targetDir`, `person`, `window?`, `since?`, `until?`, `language?` |
-| `gca_generate_portfolio_resume` | 生成带 `<repoKey>:EV-xxx` 引用与声明强度上限的跨项目简历 | `portfolioDir`, `person`, `targetRole?`, `language?`, `style?` |
-| `gca_verify_citations` | 离线校验 Markdown 文本中的证据引用与账实一致性 | `portfolioDir`, `markdownText`, `runId?` |
+| `gca_workspace_overview` | 自动识别单仓或多仓索引状态与健康度（无宿主机路径） | `targetDir?` |
+| `gca_portfolio_status` | 查看多仓或单仓索引健康与历史运行（无宿主机路径） | `portfolioDir?`, `targetDir?` |
+| `gca_portfolio_summary` | 获取跨仓或单仓确定性贡献汇总（已脱敏邮箱，区分已交付与未合并） | `portfolioDir?`, `targetDir?`, `person?`, `since?`, `until?` |
+| `gca_get_evidence` | 检索单仓/多仓持久化证据摘要（`EV-xxx` 或 `<repoKey>:EV-xxx`，无源码 diff） | `targetDir?`, `evidenceId?`, `query?`, `limit?` |
+| `gca_generate_recap` | 生成日报/周报/月报/季报复盘（`today`/`yesterday`/`7d`/`week`/`month`/`quarter`） | `targetDir?`, `person?`, `window?`, `since?`, `until?`, `language?` |
+| `gca_generate_portfolio_resume` | 生成多仓或单仓简历草稿（带严格声明上限与证据引用） | `portfolioDir?`, `targetDir?`, `person?`, `targetRole?`, `language?`, `style?` |
+| `gca_verify_citations` | 离线校验多仓 `<repoKey>:EV-xxx` 或单仓 `EV-xxx` 引用与账实一致性 | `portfolioDir?`, `targetDir?`, `markdownText`, `runId?` |
+
+## 内置 MCP Prompts 与只读 Resources（`0.8.0`）
+
+- **Prompts（`prompts/list`、`prompts/get`）**：
+  - `standup-recap`：每日站会/日报工作流（区分已合入与待合入项）；
+  - `weekly-report`：7 日工程周报与 `outcomes.yml` 沉淀建议；
+  - `brag-doc`：季度/年度个人成果簿（Brag Document）整理模板；
+  - `audit-resume-claims`：强制调用 `gca_verify_citations` 核验简历草稿。
+- **Resources（`resources/list`、`resources/read`）**：
+  - `gca://workspace/overview`：已授权工作区脱敏只读清单（绝不暴露本机路径）；
+  - `gca://workspace/outcomes-template`：含 `evidenceIds` 与 `tags` 的标准 `outcomes.yml` 模板。
 
 ## 手动配置示例
 
