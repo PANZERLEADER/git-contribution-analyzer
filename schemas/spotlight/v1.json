@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git-contribution-analyzer.local/schemas/spotlight/v1.json",
+  "title": "GCA Release Engineering Spotlight Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "ruleVersion",
+    "reportType",
+    "repositoryName",
+    "generatedAt",
+    "releaseRange",
+    "summary",
+    "areaBreakdown",
+    "highlights",
+    "contributors",
+    "disclaimers",
+    "warnings"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "ruleVersion": { "const": "spotlight-rules-v1" },
+    "reportType": { "const": "RELEASE_SPOTLIGHT" },
+    "repositoryName": { "type": "string", "minLength": 1 },
+    "generatedAt": { "type": "string", "minLength": 1 },
+    "releaseRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "sinceTag", "untilTag", "since", "until", "commitsInRange"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "sinceTag": { "type": ["string", "null"] },
+        "untilTag": { "type": ["string", "null"] },
+        "since": { "type": ["string", "null"] },
+        "until": { "type": ["string", "null"] },
+        "commitsInRange": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deliveredCommits",
+        "releasedCommits",
+        "revertedCommits",
+        "completedItems",
+        "highDifficultyItems",
+        "contributors",
+        "areasTouched"
+      ],
+      "properties": {
+        "deliveredCommits": { "type": "integer", "minimum": 0 },
+        "releasedCommits": { "type": "integer", "minimum": 0 },
+        "revertedCommits": { "type": "integer", "minimum": 0 },
+        "completedItems": { "type": "integer", "minimum": 0 },
+        "highDifficultyItems": { "type": "integer", "minimum": 0 },
+        "contributors": { "type": "integer", "minimum": 0 },
+        "areasTouched": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "areaBreakdown": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "items", "commits"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "items": { "type": "integer", "minimum": 1 },
+          "commits": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemId", "title", "area", "commits", "evidenceIds"],
+        "properties": {
+          "itemId": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "area": { "type": "string", "minLength": 1 },
+          "commits": { "type": "integer", "minimum": 1 },
+          "difficulty": { "type": ["string", "null"] },
+          "size": { "type": ["string", "null"] },
+          "evidenceIds": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "contributors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "areas"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "areas": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "disclaimers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

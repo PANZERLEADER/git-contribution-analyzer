@@ -351,3 +351,32 @@ class NativeGitHistory:
     def tags_containing(self, commit_hash: str) -> tuple[str, ...]:
         output = self._text("tag", "--contains", commit_hash)
         return tuple(f"refs/tags/{tag}" for tag in output.splitlines() if tag)
+
+    def list_tags_ordered(self) -> tuple[tuple[str, datetime | None], ...]:
+        """按创建时间升序返回仓库中的 tag 列表((short_name, creatordate))."""
+        release_times = self.release_times()
+        tag_refs = [ref.name for ref in self.list_refs() if ref.ref_type == "TAG"]
+        ordered = sorted(
+            tag_refs,
+            key=lambda ref_name: (
+                release_times.get(ref_name, datetime.max.replace(tzinfo=UTC)),
+                ref_name,
+            ),
+        )
+        return tuple(
+            (ref_name.removeprefix("refs/tags/"), release_times.get(ref_name))
+            for ref_name in ordered
+        )
+
+    def commits_in_range(
+        self,
+        since_ref: str | None,
+        until_ref: str,
+    ) -> frozenset[str]:
+        """返回 since_ref..until_ref (或 until_ref 全部可达) 的提交哈希集合."""
+        rev_spec = f"{since_ref}..{until_ref}" if since_ref else until_ref
+        result = self._run("rev-list", rev_spec, check=False)
+        if result.returncode != 0:
+            raise WorkspaceError(f"Unable to resolve Git revision range: {rev_spec}")
+        lines = result.stdout.decode("ascii", errors="replace").splitlines()
+        return frozenset(line.strip() for line in lines if line.strip())

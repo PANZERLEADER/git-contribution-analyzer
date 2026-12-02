@@ -20,6 +20,8 @@ from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_summary_markdown,
 )
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
+from git_contribution_analyzer.adapters.reporting.wrapped_markdown import render_wrapped_markdown
+from git_contribution_analyzer.adapters.reporting.wrapped_svg import render_wrapped_svg
 from git_contribution_analyzer.application.dto.results import CommandEnvelope
 from git_contribution_analyzer.application.services.default_language import (
     resolve_output_language,
@@ -32,6 +34,9 @@ from git_contribution_analyzer.application.use_cases.generate_portfolio_recap im
 )
 from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
     generate_portfolio_resume,
+)
+from git_contribution_analyzer.application.use_cases.generate_wrapped import (
+    generate_portfolio_wrapped,
 )
 from git_contribution_analyzer.application.use_cases.get_portfolio_status import (
     get_portfolio_status,
@@ -602,6 +607,143 @@ def portfolio_brag_command(
             f"Portfolio brag {result['status']} (run {result['runId']}) written to "
             f"{resolved_output}: {summary['completedItems']} completed items, "
             f"{summary['verifiedOutcomes']} outcomes."
+        )
+        return
+    typer.echo(rendered, nl=False)
+
+
+@portfolio_app.command("wrapped")
+def portfolio_wrapped_command(
+    path: Annotated[Path, typer.Argument(help="Portfolio workspace directory.")] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option(
+            "--person",
+            help="Person selector (defaults to local git user.email or sole manifest identity).",
+        ),
+    ] = None,
+    me: Annotated[
+        bool,
+        typer.Option("--me", help="Explicitly resolve identity from local git config."),
+    ] = False,
+    year: Annotated[int | None, typer.Option("--year", help="Calendar year (e.g. 2026).")] = None,
+    quarter: Annotated[
+        str | None,
+        typer.Option("--quarter", help="Calendar quarter (e.g. 2026-Q3)."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    privacy: Annotated[
+        str,
+        typer.Option(
+            "--privacy",
+            help="Privacy redaction mode: public|strict (strict hides repo names & titles).",
+        ),
+    ] = "public",
+    display_name: Annotated[
+        str | None,
+        typer.Option("--display-name", help="Optional display name override for public sharing."),
+    ] = None,
+    theme: Annotated[
+        str,
+        typer.Option("--theme", help="SVG card color theme: dark|light."),
+    ] = "dark",
+    outcomes_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--outcomes",
+            help="Optional outcomes YAML file (defaults to .gca-portfolio/outcomes.yml).",
+        ),
+    ] = None,
+    refresh: Annotated[
+        bool,
+        typer.Option("--refresh", help="Sync member repositories before generating wrapped."),
+    ] = False,
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="Output language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
+    report_format: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: markdown|svg|html|json."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered portfolio wrapped card."),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Render HTML or SVG and open it in the browser."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help=JSON_HELP)] = False,
+) -> None:
+    """Generate a cross-repository shareable Engineering Wrapped card (SVG/HTML/Markdown)."""
+    try:
+        if me and person:
+            raise ConfigurationError("Pass either --person or --me, not both")
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html", "svg"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt not in {"html", "svg"}:
+            raise ConfigurationError("--open is only supported with --format html or --format svg")
+        since_dt, until_dt = parse_boundaries(since, until)
+        result = generate_portfolio_wrapped(
+            path,
+            person_selector=None if me else person,
+            year=year,
+            quarter=quarter,
+            since=since_dt,
+            until=until_dt,
+            privacy_mode=privacy,
+            display_name=display_name,
+            outcomes_file=outcomes_file,
+            refresh=refresh,
+        )
+        resolved_language = resolve_output_language(language)
+        if fmt == "json":
+            rendered = json.dumps(result["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_wrapped_markdown(result["report"], language=resolved_language)
+        elif fmt == "svg":
+            rendered = render_wrapped_svg(
+                result["report"],
+                language=resolved_language,
+                theme=theme,
+            )
+        else:
+            rendered = render_html_report(result["report"], language=resolved_language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            reports_dir = path.expanduser().resolve() / ".gca-portfolio" / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(result["report"]["period"]["label"]))
+            ext = "svg" if fmt == "svg" else "html"
+            resolved_output = (
+                reports_dir / f"portfolio-wrapped-{label_slug}-{privacy.lower()}.{ext}"
+            )
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
+    except (GcaError, ValueError) as exc:
+        _exit_for_portfolio_error(exc)
+        return
+
+    if json_output:
+        emit_json(_envelope("portfolio wrapped", result))
+        return
+    if resolved_output is not None:
+        summary = result["report"]["summary"]
+        emit_human(
+            f"Portfolio wrapped (run {result['runId']}, privacy={result['report']['privacyMode']}) "
+            f"written to {resolved_output}: {summary['deliveredCommits']} delivered commits, "
+            f"{summary['completedItems']} shipped items."
         )
         return
     typer.echo(rendered, nl=False)

@@ -27,6 +27,12 @@ from git_contribution_analyzer.adapters.outcomes.yaml_store import (
 from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
+from git_contribution_analyzer.adapters.reporting.spotlight_markdown import (
+    render_spotlight_markdown,
+)
+from git_contribution_analyzer.adapters.reporting.spotlight_svg import render_spotlight_svg
+from git_contribution_analyzer.adapters.reporting.wrapped_markdown import render_wrapped_markdown
+from git_contribution_analyzer.adapters.reporting.wrapped_svg import render_wrapped_svg
 from git_contribution_analyzer.adapters.workspace.config import load_config
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.ranking_config import load_ranking_config
@@ -53,6 +59,8 @@ from git_contribution_analyzer.application.use_cases.generate_brag import genera
 from git_contribution_analyzer.application.use_cases.generate_recap import generate_recap
 from git_contribution_analyzer.application.use_cases.generate_report import generate_report
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
+from git_contribution_analyzer.application.use_cases.generate_spotlight import generate_spotlight
+from git_contribution_analyzer.application.use_cases.generate_wrapped import generate_wrapped
 from git_contribution_analyzer.application.use_cases.get_run import get_run
 from git_contribution_analyzer.application.use_cases.get_status import get_status
 from git_contribution_analyzer.application.use_cases.index_repository import index_repository
@@ -1416,6 +1424,263 @@ def brag_command(
         emit_human(
             f"Brag document ({data['report']['period']['label']}) written to {resolved_output}: "
             f"{summary['completedItems']} completed items, {summary['verifiedOutcomes']} outcomes."
+        )
+        return
+    typer.echo(rendered, nl=False)
+
+
+@app.command("wrapped")
+def wrapped_command(
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    person: Annotated[
+        str | None,
+        typer.Option(
+            "--person",
+            help="Person selector (defaults to local git user.email).",
+        ),
+    ] = None,
+    me: Annotated[
+        bool,
+        typer.Option("--me", help="Explicitly resolve identity from local git config."),
+    ] = False,
+    year: Annotated[int | None, typer.Option("--year", help="Calendar year (e.g. 2026).")] = None,
+    quarter: Annotated[
+        str | None,
+        typer.Option("--quarter", help="Calendar quarter (e.g. 2026-Q3)."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    branch: Annotated[str | None, typer.Option("--branch", help="Optional branch filter.")] = None,
+    privacy: Annotated[
+        str,
+        typer.Option(
+            "--privacy",
+            help="Privacy redaction mode: public|strict (strict hides repo names & titles).",
+        ),
+    ] = "public",
+    display_name: Annotated[
+        str | None,
+        typer.Option("--display-name", help="Optional display name override for public sharing."),
+    ] = None,
+    theme: Annotated[
+        str,
+        typer.Option("--theme", help="SVG card color theme: dark|light."),
+    ] = "dark",
+    outcomes_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--outcomes",
+            help="Optional outcomes YAML file (defaults to .gca/outcomes.yml).",
+        ),
+    ] = None,
+    auto_sync: Annotated[
+        bool,
+        typer.Option(
+            "--auto-sync/--no-auto-sync",
+            help="Automatically initialize or incrementally sync the local .gca index.",
+        ),
+    ] = True,
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="Output language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
+    report_format: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: markdown|svg|html|json."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered wrapped card or report."),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Render HTML or SVG and open it in the browser."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Generate a shareable, anti-vanity Engineering Wrapped card (SVG/HTML/Markdown)."""
+    try:
+        if me and person:
+            raise ConfigurationError("Pass either --person or --me, not both")
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html", "svg"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt not in {"html", "svg"}:
+            raise ConfigurationError("--open is only supported with --format html or --format svg")
+        since_dt, until_dt = parse_boundaries(since, until)
+        data = generate_wrapped(
+            path,
+            person_selector=None if me else person,
+            year=year,
+            quarter=quarter,
+            since=since_dt,
+            until=until_dt,
+            branch=branch,
+            privacy_mode=privacy,
+            display_name=display_name,
+            outcomes_file=outcomes_file,
+            auto_sync=auto_sync,
+        )
+        resolved_language = resolve_output_language(language)
+        if fmt == "json":
+            rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_wrapped_markdown(data["report"], language=resolved_language)
+        elif fmt == "svg":
+            rendered = render_wrapped_svg(
+                data["report"],
+                language=resolved_language,
+                theme=theme,
+            )
+        else:
+            rendered = render_html_report(data["report"], language=resolved_language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            repository = discover_repository(path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(data["report"]["period"]["label"]))
+            ext = "svg" if fmt == "svg" else "html"
+            resolved_output = layout.reports / f"wrapped-{label_slug}-{privacy.lower()}.{ext}"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+
+    if json_output:
+        emit_json(CommandEnvelope(command="wrapped", data=data))
+        return
+    if resolved_output is not None:
+        summary = data["report"]["summary"]
+        period_lbl = data["report"]["period"]["label"]
+        privacy_lbl = data["report"]["privacyMode"]
+        emit_human(
+            f"Wrapped ({period_lbl}, privacy={privacy_lbl}) written to {resolved_output}: "
+            f"{summary['deliveredCommits']} delivered commits, "
+            f"{summary['completedItems']} shipped items."
+        )
+        return
+    typer.echo(rendered, nl=False)
+
+
+@app.command("spotlight")
+def spotlight_command(
+    path: Annotated[Path, typer.Argument(exists=True, file_okay=False)] = Path("."),
+    since_tag: Annotated[
+        str | None,
+        typer.Option("--since-tag", help="Exclusive lower release tag boundary (e.g. v0.8.0)."),
+    ] = None,
+    until_tag: Annotated[
+        str | None,
+        typer.Option("--until-tag", help="Inclusive upper release tag boundary (e.g. v0.9.0)."),
+    ] = None,
+    since: Annotated[str | None, typer.Option("--since", help=BOUNDARY_HELP)] = None,
+    until: Annotated[str | None, typer.Option("--until", help=BOUNDARY_HELP)] = None,
+    branch: Annotated[str | None, typer.Option("--branch", help="Optional branch filter.")] = None,
+    max_highlights: Annotated[
+        int,
+        typer.Option("--max-highlights", min=1, max=50, help="Maximum engineering highlights."),
+    ] = 12,
+    auto_sync: Annotated[
+        bool,
+        typer.Option(
+            "--auto-sync/--no-auto-sync",
+            help="Automatically initialize or incrementally sync the local .gca index.",
+        ),
+    ] = True,
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="Output language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
+    theme: Annotated[
+        str,
+        typer.Option("--theme", help="SVG card color theme: dark|light."),
+    ] = "dark",
+    report_format: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: markdown|html|svg|json."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered spotlight artifact."),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Render HTML or SVG and open it in the browser."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Generate a transparent, unranked Release Engineering Spotlight for open-source releases."""
+    try:
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html", "svg"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt not in {"html", "svg"}:
+            raise ConfigurationError("--open is only supported with --format html or --format svg")
+        since_dt, until_dt = parse_boundaries(since, until)
+        data = generate_spotlight(
+            path,
+            since_tag=since_tag,
+            until_tag=until_tag,
+            since=since_dt,
+            until=until_dt,
+            branch=branch,
+            max_highlights=max_highlights,
+            auto_sync=auto_sync,
+        )
+        resolved_language = resolve_output_language(language)
+        if fmt == "json":
+            rendered = json.dumps(data["report"], ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_spotlight_markdown(data["report"], language=resolved_language)
+        elif fmt == "svg":
+            rendered = render_spotlight_svg(
+                data["report"],
+                language=resolved_language,
+                theme=theme,
+            )
+        else:
+            rendered = render_html_report(data["report"], language=resolved_language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            repository = discover_repository(path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            label_slug = _slug_filename(str(data["report"]["releaseRange"]["label"]))
+            ext = "svg" if fmt == "svg" else "html"
+            resolved_output = layout.reports / f"spotlight-{label_slug}.{ext}"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+
+    if json_output:
+        emit_json(CommandEnvelope(command="spotlight", data=data))
+        return
+    if resolved_output is not None:
+        summary = data["report"]["summary"]
+        emit_human(
+            f"Release spotlight ({data['report']['releaseRange']['label']}) written to "
+            f"{resolved_output}: {summary['completedItems']} shipped items, "
+            f"{summary['contributors']} contributors."
         )
         return
     typer.echo(rendered, nl=False)

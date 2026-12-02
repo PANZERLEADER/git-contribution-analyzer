@@ -1,0 +1,151 @@
+name: "GCA Release Engineering Spotlight"
+description: >-
+  Generate auditable, zero-CDN Release Engineering Spotlight reports (Markdown, interactive HTML,
+  and 1200x630 SVG card) with alphabetical contributor acknowledgments and zero vanity rankings.
+author: "Git Contribution Analyzer Contributors"
+branding:
+  icon: "award"
+  color: "blue"
+
+inputs:
+  repository-path:
+    description: "Path to the checked-out Git repository (must have full history: fetch-depth: 0)."
+    required: false
+    default: "."
+  since-tag:
+    description: "Optional exclusive lower release tag boundary (auto-detected if omitted)."
+    required: false
+    default: ""
+  until-tag:
+    description: "Optional inclusive upper release tag boundary (auto-detected if omitted)."
+    required: false
+    default: ""
+  since:
+    description: "Optional inclusive ISO date/time start boundary (cannot be combined with tags)."
+    required: false
+    default: ""
+  until:
+    description: "Optional inclusive ISO date/time end boundary (cannot be combined with tags)."
+    required: false
+    default: ""
+  branch:
+    description: "Optional Git branch filter."
+    required: false
+    default: ""
+  max-highlights:
+    description: "Maximum engineering highlights included in the spotlight."
+    required: false
+    default: "12"
+  language:
+    description: "Output language: en-US or zh-CN."
+    required: false
+    default: "en-US"
+  theme:
+    description: "SVG card color theme: dark or light."
+    required: false
+    default: "dark"
+  output-dir:
+    description: "Directory where spotlight.md, spotlight.html, spotlight.svg, and spotlight.json are written."
+    required: false
+    default: "dist/release-spotlight"
+  gca-version:
+    description: "Optional PyPI version specifier for git-contribution-analyzer (e.g. ==0.8.1)."
+    required: false
+    default: ""
+  write-step-summary:
+    description: "Append rendered Markdown summary to GITHUB_STEP_SUMMARY."
+    required: false
+    default: "true"
+  attach-to-release:
+    description: "When triggered on a release/tag, upload spotlight.html and spotlight.svg via gh CLI."
+    required: false
+    default: "false"
+
+outputs:
+  markdown-path:
+    description: "Path to the generated Markdown Release Spotlight."
+    value: ${{ steps.generate.outputs.markdown_path }}
+  html-path:
+    description: "Path to the generated zero-CDN interactive HTML Release Spotlight."
+    value: ${{ steps.generate.outputs.html_path }}
+  svg-path:
+    description: "Path to the generated 1200x630 Release Spotlight SVG card."
+    value: ${{ steps.generate.outputs.svg_path }}
+  json-path:
+    description: "Path to the generated schema-validated JSON report."
+    value: ${{ steps.generate.outputs.json_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.12
+      uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version: "3.12"
+
+    - name: Install Git Contribution Analyzer (GCA)
+      shell: bash
+      env:
+        GCA_VERSION: ${{ inputs.gca-version }}
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install "git-contribution-analyzer${GCA_VERSION}"
+
+    - name: Generate Release Engineering Spotlight artifacts
+      id: generate
+      shell: bash
+      env:
+        REPO_PATH: ${{ inputs.repository-path }}
+        SINCE_TAG: ${{ inputs.since-tag }}
+        UNTIL_TAG: ${{ inputs.until-tag }}
+        SINCE_DT: ${{ inputs.since }}
+        UNTIL_DT: ${{ inputs.until }}
+        BRANCH_FILTER: ${{ inputs.branch }}
+        MAX_HIGHLIGHTS: ${{ inputs.max-highlights }}
+        OUTPUT_LANG: ${{ inputs.language }}
+        SVG_THEME: ${{ inputs.theme }}
+        OUT_DIR: ${{ inputs.output-dir }}
+        WRITE_SUMMARY: ${{ inputs.write-step-summary }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$OUT_DIR"
+
+        ARGS=("$REPO_PATH" "--auto-sync" "--language" "$OUTPUT_LANG" "--max-highlights" "$MAX_HIGHLIGHTS")
+        if [[ -n "$SINCE_TAG" ]]; then ARGS+=("--since-tag" "$SINCE_TAG"); fi
+        if [[ -n "$UNTIL_TAG" ]]; then ARGS+=("--until-tag" "$UNTIL_TAG"); fi
+        if [[ -n "$SINCE_DT" ]]; then ARGS+=("--since" "$SINCE_DT"); fi
+        if [[ -n "$UNTIL_DT" ]]; then ARGS+=("--until" "$UNTIL_DT"); fi
+        if [[ -n "$BRANCH_FILTER" ]]; then ARGS+=("--branch" "$BRANCH_FILTER"); fi
+
+        MD_PATH="$OUT_DIR/spotlight.md"
+        HTML_PATH="$OUT_DIR/spotlight.html"
+        SVG_PATH="$OUT_DIR/spotlight.svg"
+        JSON_PATH="$OUT_DIR/spotlight.json"
+
+        gca spotlight "${ARGS[@]}" --format markdown --output "$MD_PATH"
+        gca spotlight "${ARGS[@]}" --no-auto-sync --format html --output "$HTML_PATH"
+        gca spotlight "${ARGS[@]}" --no-auto-sync --format svg --theme "$SVG_THEME" --output "$SVG_PATH"
+        gca spotlight "${ARGS[@]}" --no-auto-sync --format json --output "$JSON_PATH"
+
+        {
+          echo "markdown_path=$MD_PATH"
+          echo "html_path=$HTML_PATH"
+          echo "svg_path=$SVG_PATH"
+          echo "json_path=$JSON_PATH"
+        } >> "$GITHUB_OUTPUT"
+
+        if [[ "$WRITE_SUMMARY" == "true" && -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+          cat "$MD_PATH" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Attach HTML and SVG Spotlight to GitHub Release
+      if: inputs.attach-to-release == 'true' && github.ref_type == 'tag'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        HTML_PATH: ${{ steps.generate.outputs.html_path }}
+        SVG_PATH: ${{ steps.generate.outputs.svg_path }}
+        TAG_NAME: ${{ github.ref_name }}
+      run: |
+        set -euo pipefail
+        gh release upload "$TAG_NAME" "$HTML_PATH" "$SVG_PATH" --clobber
