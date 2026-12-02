@@ -108,7 +108,7 @@ def test_mcp_protocol_handshake_and_error_codes(tmp_path: Path) -> None:
     pong = handler.handle_message({"jsonrpc": "2.0", "id": 3, "method": "ping"})
     assert pong == {"jsonrpc": "2.0", "id": 3, "result": {}}
 
-    # tools/list exposes all 8 read-only tools
+    # tools/list exposes all 12 read-only tools
     listed = handler.handle_message({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
     assert listed is not None
     tool_names = [tool["name"] for tool in listed["result"]["tools"]]
@@ -121,6 +121,10 @@ def test_mcp_protocol_handshake_and_error_codes(tmp_path: Path) -> None:
         "gca_generate_portfolio_resume",
         "gca_verify_citations",
         "gca_audit_claims",
+        "gca_list_outcomes",
+        "gca_generate_brag",
+        "gca_generate_wrapped",
+        "gca_generate_spotlight",
     ]
 
     # Unknown method / unknown tool / invalid arguments

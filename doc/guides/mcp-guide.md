@@ -2,7 +2,7 @@
 
 [简体中文](../zh-CN/mcp-guide.md)
 
-GCA `0.8.x` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
+GCA `1.0.0` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
 server (`gca serve --mcp`) so AI coding agents (**Antigravity**, **Claude Code**, **OpenAI Codex**,
 and **Cursor**) can query deterministic Git contribution evidence and verify `<repoKey>:EV-xxx`
 citations locally without hallucinating metrics or reading raw source code diffs.
@@ -44,7 +44,7 @@ automatically expands args to `["--from", "git-contribution-analyzer", "gca", "s
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 
-## Exposed Read-Only Tools (Single Repo & Portfolio)
+## Exposed 12 Read-Only Tools (Single Repo & Portfolio)
 
 All tools accept either a single Git repository or a portfolio directory (defaulting to the first
 configured `--workspace` root) and infer `person` automatically from local `git config user.email`
@@ -59,6 +59,11 @@ or a unique portfolio identity when omitted:
 | `gca_generate_recap` | Daily/weekly/monthly/quarterly recap (`today`, `yesterday`, `7d`, `week`, `month`, `quarter`) | `targetDir?`, `person?`, `window?`, `since?`, `until?`, `language?` |
 | `gca_generate_portfolio_resume` | Evidence-backed resume for portfolio or single repo under claim ceilings | `portfolioDir?`, `targetDir?`, `person?`, `targetRole?`, `language?`, `style?` |
 | `gca_verify_citations` | Offline check for portfolio (`<repoKey>:EV-xxx`) or single-repo (`EV-xxx`) citations | `portfolioDir?`, `targetDir?`, `markdownText`, `runId?` |
+| `gca_audit_claims` | Line-by-line anti-hallucination audit of resume/weekly drafts against Git delivery & `outcomes.yml` | `portfolioDir?`, `targetDir?`, `markdownText`, `person?`, `language?` |
+| `gca_list_outcomes` | Read-only listing of verified `outcomes.yml` (`OUT-xxx`) entries without host paths | `portfolioDir?`, `targetDir?` |
+| `gca_generate_brag` | Evidence-backed annual/quarterly Brag Document combining landed Git work & `outcomes.yml` | `portfolioDir?`, `targetDir?`, `person?`, `year?`, `quarter?`, `since?`, `until?`, `language?` |
+| `gca_generate_wrapped` | Shareable anti-vanity Engineering Wrapped (`public`/`strict` privacy, optional inline SVG) | `portfolioDir?`, `targetDir?`, `person?`, `year?`, `quarter?`, `privacy?`, `theme?`, `includeSvg?`, `language?` |
+| `gca_generate_spotlight` | Transparent, unranked Open-Source Release Spotlight across two tags (optional inline SVG) | `targetDir?`, `sinceTag?`, `untilTag?`, `since?`, `until?`, `branch?`, `maxHighlights?`, `theme?`, `includeSvg?`, `language?` |
 
 ## Built-In MCP Prompts & Read-Only Resources (`0.8.0`)
 
