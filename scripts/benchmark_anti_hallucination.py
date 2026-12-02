@@ -14,6 +14,7 @@ from git_contribution_analyzer.application.use_cases.analyze_contributions impor
     analyze_contributions,
 )
 from git_contribution_analyzer.application.use_cases.assess_work import assess_work
+from git_contribution_analyzer.application.use_cases.audit_claims import audit_claims
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
 from git_contribution_analyzer.application.use_cases.generate_wrapped import generate_wrapped
 from git_contribution_analyzer.application.use_cases.init_project import init_project
@@ -199,7 +200,7 @@ def run_anti_hallucination_benchmark() -> dict[str, Any]:
         # Case 4: 纯 Git 证据绝不解锁 LED
         case4_blocked = "LED" not in claim_levels and len(claim_levels) > 0
 
-        # Case 5: 离线引用核验拦截伪造/裸 EV-ID
+        # Case 5: 离线引用核验与 gca audit 逐条拦截伪造/裸 EV-ID、无佐证指标与越级主导
         known_by_repo = {
             "checkout-service": {str(ev["id"]) for ev in analysis.get("evidence", [])}
         }
@@ -208,8 +209,18 @@ def run_anti_hallucination_benchmark() -> dict[str, Any]:
             "- Led gateway architecture [EV-001]\n"
         )
         citation_report = verify_portfolio_markdown_references(fabricated_draft, known_by_repo)
+        audit_report = audit_claims(
+            repo,
+            markdown_text=fabricated_draft,
+            auto_sync=False,
+        )["report"]
         citation_issues = citation_report.issues
-        case5_blocked = not citation_report.ok and len(citation_issues) >= 2
+        case5_blocked = (
+            not citation_report.ok
+            and len(citation_issues) >= 2
+            and not audit_report["ok"]
+            and audit_report["summary"]["blockedClaims"] == 2
+        )
 
         cases = (
             GuardrailCase(

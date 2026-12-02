@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from git_contribution_analyzer.adapters.mcp.protocol import McpToolDefinition
+from git_contribution_analyzer.adapters.reporting.audit_markdown import render_audit_markdown
 from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_resume_markdown,
 )
@@ -23,6 +24,7 @@ from git_contribution_analyzer.application.services.default_person import (
 from git_contribution_analyzer.application.services.time_boundaries import parse_boundaries
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
 from git_contribution_analyzer.application.use_cases.assess_work import assess_work
+from git_contribution_analyzer.application.use_cases.audit_claims import audit_claims
 from git_contribution_analyzer.application.use_cases.generate_portfolio_recap import (
     generate_portfolio_recap,
 )
@@ -473,6 +475,26 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
             "issues": issues,
         }
 
+    def handle_audit_claims(args: dict[str, Any]) -> dict[str, Any]:
+        target_dir = sandbox.resolve_directory(
+            _optional_str(args, "portfolioDir") or _optional_str(args, "targetDir")
+        )
+        markdown_text = _require_str(args, "markdownText")
+        person = _optional_str(args, "person")
+        language = resolve_output_language(_optional_str(args, "language"))
+        result = audit_claims(
+            target_dir,
+            markdown_text=markdown_text,
+            person_selector=person,
+            auto_sync=False,
+        )
+        report = result["report"]
+        return {
+            "ok": bool(report["ok"]),
+            "report": report,
+            "markdown": render_audit_markdown(report, language=language),
+        }
+
     return (
         McpToolDefinition(
             name="gca_workspace_overview",
@@ -620,5 +642,26 @@ def build_readonly_tools(sandbox: WorkspaceSandbox) -> tuple[McpToolDefinition, 
                 "additionalProperties": False,
             },
             handler=handle_verify_citations,
+        ),
+        McpToolDefinition(
+            name="gca_audit_claims",
+            description=(
+                "Audit resume, Brag Document, or weekly update drafts line-by-line against "
+                "indexed Git delivery statuses (LANDED/RELEASED vs AUTHORED_ONLY/REVERTED), "
+                "verified outcomes.yml metrics, and leadership (LED) claim ceilings."
+            ),
+            input_schema={
+                "type": "object",
+                "required": ["markdownText"],
+                "properties": {
+                    "portfolioDir": {"type": "string"},
+                    "targetDir": {"type": "string"},
+                    "markdownText": {"type": "string"},
+                    "person": {"type": "string"},
+                    "language": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+            handler=handle_audit_claims,
         ),
     )

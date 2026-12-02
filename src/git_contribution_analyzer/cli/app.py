@@ -24,6 +24,7 @@ from git_contribution_analyzer.adapters.outcomes.yaml_store import (
     default_outcomes_path,
     load_outcomes_if_exists,
 )
+from git_contribution_analyzer.adapters.reporting.audit_markdown import render_audit_markdown
 from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
@@ -51,6 +52,7 @@ from git_contribution_analyzer.application.use_cases.analyze_contributions impor
 from git_contribution_analyzer.application.use_cases.analyze_project import analyze_project
 from git_contribution_analyzer.application.use_cases.assess_work import assess_work
 from git_contribution_analyzer.application.use_cases.assess_work_series import assess_work_series
+from git_contribution_analyzer.application.use_cases.audit_claims import audit_claims
 from git_contribution_analyzer.application.use_cases.compare_assessment_runs import (
     compare_assessment_runs,
 )
@@ -1684,6 +1686,141 @@ def spotlight_command(
         )
         return
     typer.echo(rendered, nl=False)
+
+
+@app.command("audit")
+def audit_command(
+    path: Annotated[
+        Path,
+        typer.Argument(
+            exists=True,
+            file_okay=False,
+            help="Repository or portfolio directory to audit against.",
+        ),
+    ] = Path("."),
+    file: Annotated[
+        Path | None,
+        typer.Option("--file", help="Markdown/text draft file (resume, weekly recap, brag doc)."),
+    ] = None,
+    text: Annotated[
+        str | None,
+        typer.Option("--text", help="Inline claim text to audit (mutually exclusive with --file)."),
+    ] = None,
+    person: Annotated[
+        str | None,
+        typer.Option("--person", help="Optional person selector for auto-analysis."),
+    ] = None,
+    outcomes_file: Annotated[
+        Path | None,
+        typer.Option("--outcomes", help="Optional verified outcomes YAML file."),
+    ] = None,
+    auto_sync: Annotated[
+        bool,
+        typer.Option(
+            "--auto-sync/--no-auto-sync",
+            help="Automatically index/analyze a single repository when not yet initialized.",
+        ),
+    ] = True,
+    strict: Annotated[
+        bool,
+        typer.Option(
+            "--strict",
+            help="Exit with code 7 (REPORT_ERROR) when any claim is BLOCKED.",
+        ),
+    ] = False,
+    language: Annotated[
+        str | None,
+        typer.Option(
+            "--language",
+            help="Output language: zh-CN|en-US (auto-detects system locale when omitted).",
+        ),
+    ] = None,
+    report_format: Annotated[
+        str | None,
+        typer.Option("--format", help="Output format: markdown|html|json."),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Optional path to write rendered audit report."),
+    ] = None,
+    open_browser: Annotated[
+        bool,
+        typer.Option("--open", help="Render self-contained HTML and open it in the browser."),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Output versioned JSON.")] = False,
+) -> None:
+    """Audit resume, Brag Document, or weekly drafts against deterministic Git evidence."""
+    try:
+        if file is not None and text is not None:
+            raise ConfigurationError("Pass either --file or --text, not both")
+        if file is None and text is None:
+            raise ConfigurationError("Either --file <draft.md> or --text <claim> is required")
+        if file is not None:
+            resolved_draft = file.expanduser().resolve()
+            if not resolved_draft.is_file():
+                raise ConfigurationError(f"Draft file does not exist: {file}")
+            draft_text = resolved_draft.read_text(encoding="utf-8")
+        else:
+            draft_text = text or ""
+
+        fmt = (report_format or ("html" if open_browser else "markdown")).lower()
+        if fmt not in {"json", "markdown", "html"}:
+            raise ConfigurationError(f"Unsupported format: {report_format}")
+        if open_browser and fmt != "html":
+            raise ConfigurationError("--open is only supported with --format html")
+
+        data = audit_claims(
+            path,
+            markdown_text=draft_text,
+            person_selector=person,
+            outcomes_file=outcomes_file,
+            auto_sync=auto_sync,
+        )
+        report = data["report"]
+        resolved_language = resolve_output_language(language)
+        if fmt == "json":
+            rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+        elif fmt == "markdown":
+            rendered = render_audit_markdown(report, language=resolved_language)
+        else:
+            rendered = render_html_report(report, language=resolved_language)
+
+        resolved_output = output
+        if open_browser and resolved_output is None:
+            target_root = path.expanduser().resolve()
+            if (target_root / "portfolio.yml").is_file():
+                reports_dir = target_root / ".gca-portfolio" / "reports"
+            else:
+                repository = discover_repository(target_root)
+                reports_dir = WorkspaceLayout.for_repository(repository.root).reports
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            resolved_output = reports_dir / "claim-audit.html"
+
+        if resolved_output is not None:
+            resolved_output.parent.mkdir(parents=True, exist_ok=True)
+            resolved_output.write_text(rendered, encoding="utf-8", newline="\n")
+        if open_browser and resolved_output is not None:
+            webbrowser.open(resolved_output.resolve().as_uri())
+    except Exception as exc:
+        _exit_for_error(exc)
+        return
+
+    ok = bool(data["report"]["ok"])
+    if json_output:
+        emit_json(CommandEnvelope(command="audit", success=ok or not strict, data=data))
+    elif resolved_output is not None:
+        summary = data["report"]["summary"]
+        verdict = "PASS" if ok else "BLOCKED"
+        emit_human(
+            f"Claim audit {verdict} written to {resolved_output}: "
+            f"{summary['verifiedClaims']} verified, {summary['warningClaims']} warnings, "
+            f"{summary['blockedClaims']} blocked."
+        )
+    else:
+        typer.echo(rendered, nl=False)
+
+    if strict and not ok:
+        raise typer.Exit(code=ExitCode.REPORT_ERROR)
 
 
 @app.command("uninit")

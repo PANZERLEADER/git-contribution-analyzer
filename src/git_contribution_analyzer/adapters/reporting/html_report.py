@@ -1712,6 +1712,145 @@ def _build_spotlight_body(
     return title, subtitle, pills, body
 
 
+def _build_claim_audit_body(
+    report: dict[str, Any],
+    *,
+    is_zh: bool,
+    evidence_index: dict[str, Any],
+) -> tuple[str, str, list[str], str]:
+    scope = report.get("scope") or {}
+    scope_name = str(scope.get("name") or "")
+    summary = report.get("summary") or {}
+    rate_pct = f"{round(float(summary.get('complianceRate', 0.0)) * 100)}%"
+
+    title = (
+        f"简历与周报防幻觉审计 - {scope_name}"
+        if is_zh
+        else f"Anti-Hallucination Claim Audit - {scope_name}"
+    )
+    subtitle = (
+        "逐条核验 Git 交付状态、证据引用、量化指标与职责上限"
+        if is_zh
+        else (
+            "Deterministic per-claim verification against Git delivery statuses, "
+            "EV citations, outcomes.yml metrics, and leadership ceilings"
+        )
+    )
+    pills = [
+        f"scope: {scope.get('mode', 'REPOSITORY')}",
+        f"status: {'PASS' if report.get('ok') else 'BLOCKED'}",
+        f"rule: {report.get('ruleVersion', 'claim-audit-rules-v1')}",
+    ]
+
+    cards = [
+        _KpiCard(
+            "已核验声明" if is_zh else "Verified Claims",
+            str(summary.get("verifiedClaims", 0)),
+            f"合规率 {rate_pct}" if is_zh else f"{rate_pct} compliant",
+            tone="good",
+        ),
+        _KpiCard(
+            "已拦截幻觉风险" if is_zh else "Blocked Risks",
+            str(summary.get("blockedClaims", 0)),
+            "需补核验或降级表述" if is_zh else "Requires fix or verified outcome",
+            tone="danger" if int(summary.get("blockedClaims", 0)) > 0 else "good",
+        ),
+        _KpiCard(
+            "待补证据提醒" if is_zh else "Warnings",
+            str(summary.get("warningClaims", 0)),
+            "建议绑定 EV-xxx" if is_zh else "Missing EV-xxx citation",
+            tone="warn" if int(summary.get("warningClaims", 0)) > 0 else "neutral",
+        ),
+        _KpiCard(
+            "总扫描声明" if is_zh else "Total Scanned",
+            str(summary.get("totalClaims", 0)),
+            "100% 本地离线核验" if is_zh else "100% local deterministic audit",
+        ),
+    ]
+
+    issues_by_code = summary.get("issuesByCode") or {}
+    issue_bars = [
+        _BarItem(label=str(code), value=int(cnt), detail=f"{cnt}")
+        for code, cnt in sorted(issues_by_code.items(), key=lambda kv: (-int(kv[1]), kv[0]))
+    ]
+
+    claims = report.get("claims") or []
+    claim_cards: list[str] = []
+    for item in claims:
+        status = str(item.get("status") or "VERIFIED")
+        line_no = int(item.get("lineNumber", 1))
+        ev_ids = [str(ev) for ev in item.get("evidenceIds", [])]
+        for ev in ev_ids:
+            evidence_index.setdefault(
+                ev,
+                {
+                    "evidenceId": ev,
+                    "lineNumber": line_no,
+                    "auditStatus": status,
+                    "claimText": item.get("text"),
+                },
+            )
+        tag_cls = (
+            "tag-good"
+            if status == "VERIFIED"
+            else ("tag-warn" if status == "WARNING" else "tag-danger")
+        )
+        finding_items = "".join(
+            f"<li><code>{_esc(f.get('code', ''))}</code>: "
+            f"{_esc(f.get('message', ''))}<br>"
+            f'<span class="subtitle">{_esc("建议: " if is_zh else "Fix: ")}'
+            f"{_esc(f.get('suggestion', ''))}</span></li>"
+            for f in item.get("findings", [])
+        )
+        findings_html = f'<ul class="footer-limits">{finding_items}</ul>' if finding_items else ""
+        search_blob = (
+            f"{status} L{line_no} {item.get('text', '')} {' '.join(ev_ids)} "
+            f"{' '.join(str(f.get('code', '')) for f in item.get('findings', []))}"
+        )
+        claim_cards.append(
+            f'<li class="item-card" data-filterable="1" data-group="{_esc(status)}" '
+            f'data-search="{_esc(search_blob)}">'
+            '<div class="item-head">'
+            f'<span class="item-title">L{line_no}: {_esc(item.get("text", ""))}</span>'
+            f'<div><span class="tag {tag_cls}">{_esc(status)}</span></div>'
+            "</div>"
+            f"{_render_ev_badges(ev_ids) if ev_ids else ''}"
+            f"{findings_html}"
+            "</li>"
+        )
+
+    claims_html = (
+        f'<ul class="item-list">{chr(10).join(claim_cards)}</ul>'
+        if claim_cards
+        else (
+            '<p class="subtitle">草稿中未提取到可审计的声明条目。</p>'
+            if is_zh
+            else '<p class="subtitle">No auditable claims detected in this draft.</p>'
+        )
+    )
+    disclaimers = "".join(f"<li>{_esc(d)}</li>" for d in report.get("disclaimers", []))
+    body = "\n".join(
+        [
+            _render_kpi_grid(cards),
+            _render_svg_bar_chart(
+                "拦截与提醒问题分布" if is_zh else "Audit Findings by Rule",
+                issue_bars,
+                primary_label="命中次数" if is_zh else "Hits",
+            ),
+            '<section class="section">'
+            f'<h2>{"逐条红绿灯审计清单" if is_zh else "Per-Claim Audit Results"}</h2>'
+            f"{_render_filter_bar(['BLOCKED', 'WARNING', 'VERIFIED'], is_zh=is_zh)}"
+            f"{claims_html}"
+            "</section>",
+            '<section class="section">'
+            f'<h2>{"审计红线与隐私边界" if is_zh else "Audit Guardrails & Privacy"}</h2>'
+            f'<ul class="footer-limits">{disclaimers}</ul>'
+            "</section>",
+        ]
+    )
+    return title, subtitle, pills, body
+
+
 def render_html_report(
     report: dict[str, Any],
     *,
@@ -1750,6 +1889,12 @@ def render_html_report(
         )
     elif report_type == "RELEASE_SPOTLIGHT":
         title, subtitle, pills, body = _build_spotlight_body(
+            report,
+            is_zh=is_zh,
+            evidence_index=evidence_index,
+        )
+    elif report_type == "CLAIM_AUDIT":
+        title, subtitle, pills, body = _build_claim_audit_body(
             report,
             is_zh=is_zh,
             evidence_index=evidence_index,

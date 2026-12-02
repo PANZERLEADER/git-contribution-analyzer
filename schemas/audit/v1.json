@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://git-contribution-analyzer.local/schemas/audit/v1.json",
+  "title": "GCA Claim Audit Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "ruleVersion",
+    "reportType",
+    "ok",
+    "generatedAt",
+    "scope",
+    "summary",
+    "claims",
+    "disclaimers",
+    "warnings"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "ruleVersion": { "const": "claim-audit-rules-v1" },
+    "reportType": { "const": "CLAIM_AUDIT" },
+    "ok": { "type": "boolean" },
+    "generatedAt": { "type": "string", "minLength": 1 },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "name"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["REPOSITORY", "PORTFOLIO"] },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "totalClaims",
+        "verifiedClaims",
+        "warningClaims",
+        "blockedClaims",
+        "complianceRate",
+        "issuesByCode"
+      ],
+      "properties": {
+        "totalClaims": { "type": "integer", "minimum": 0 },
+        "verifiedClaims": { "type": "integer", "minimum": 0 },
+        "warningClaims": { "type": "integer", "minimum": 0 },
+        "blockedClaims": { "type": "integer", "minimum": 0 },
+        "complianceRate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "issuesByCode": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lineNumber", "text", "status", "evidenceIds", "outcomeIds", "findings"],
+        "properties": {
+          "lineNumber": { "type": "integer", "minimum": 1 },
+          "text": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["VERIFIED", "WARNING", "BLOCKED"] },
+          "evidenceIds": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "outcomeIds": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "severity", "message", "suggestion"],
+              "properties": {
+                "code": { "type": "string", "minLength": 1 },
+                "severity": { "type": "string", "enum": ["BLOCKED", "WARNING"] },
+                "message": { "type": "string", "minLength": 1 },
+                "suggestion": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "disclaimers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

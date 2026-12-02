@@ -68,9 +68,11 @@ def build_readonly_prompts() -> tuple[McpPromptDefinition, ...]:
         draft = args.get("markdownText") or "<paste resume markdown here>"
         return _user_message(
             f"Audit the following resume or performance draft against GCA deterministic evidence "
-            f"in `{target}` by calling `gca_verify_citations`. Flag any bare `EV-xxx` citations "
-            "in portfolio mode, nonexistent evidence IDs, unknown repository keys, or unverified "
-            f"business/latency numbers not backed by `outcomes.yml`.\n\nDraft:\n{draft}"
+            f"in `{target}` by calling `gca_audit_claims` (and `gca_verify_citations` if needed). "
+            "Flag any unmerged (AUTHORED_ONLY) or reverted (REVERTED) citations, bare `EV-xxx` "
+            "IDs in portfolio mode, nonexistent evidence IDs, leadership (LED) overclaims without "
+            "verified outcomes, or unverified business/latency numbers not backed by "
+            f"`outcomes.yml`.\n\nDraft:\n{draft}"
         )
 
     return (
