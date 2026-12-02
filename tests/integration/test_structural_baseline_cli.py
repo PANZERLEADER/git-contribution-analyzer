@@ -183,11 +183,15 @@ def test_should_accumulate_low_frequency_edge_after_sync(tmp_path: Path) -> None
 
     engine = _database(repo)
     with engine.connect() as connection:
+        edge_count_sum = connection.execute(
+            text("SELECT COALESCE(SUM(edge_count), 0) FROM structural_commit_facts")
+        ).scalar_one()
         occurrence_count = connection.execute(
             text("SELECT COUNT(*) FROM structural_edge_occurrences")
         ).scalar_one()
     engine.dispose()
-    assert occurrence_count == 3
+    assert edge_count_sum == 3
+    assert occurrence_count == 0
 
 
 def test_should_prune_rebuildable_baselines(tmp_path: Path) -> None:

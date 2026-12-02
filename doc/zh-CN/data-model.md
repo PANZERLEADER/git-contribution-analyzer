@@ -53,7 +53,7 @@ inactive source Person 并记录其 target redirect，历史 run JSON 保持不�
 |---|---|
 | `structural_commit_facts` | 有效索引提交元数据和事实规则版本 |
 | `structural_file_occurrences` | 按 commit 保存所有非零有效文件 occurrence |
-| `structural_edge_occurrences` | 按 commit 保存所有非零规范文件对 occurrence |
+| `structural_edge_occurrences` | 保留用于向后兼容迁移的可选文件对明细表；默认不再展开写入以大幅压缩 SQLite 体积，共变边按需由 `structural_file_occurrences` 确定性聚合 |
 | `structural_baselines` | 不可变的仓库/分支/范围/cutoff baseline 身份和状态 |
 | `structural_file_counts` | 一个 baseline 的 lifetime/recent 文件计数 |
 | `structural_edge_counts` | 一个 baseline 的 lifetime/recent 文件对计数 |

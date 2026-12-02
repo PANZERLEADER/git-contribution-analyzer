@@ -10,7 +10,7 @@ GCA 是本地化、基于确定性 Git 证据的贡献分析工具，提供 `gca
 src/git_contribution_analyzer/
 ├── domain/        # 纯领域模型与确定性规则（贡献、工作量、难度、排名、简历声明上限、结构信号）
 ├── application/   # 用例、EvidenceSnapshot、Provider 任务编排、facade 与端口定义（ports）
-├── adapters/      # Git/PyDriller、SQLite（含 Alembic 迁移）、LLM Providers、YAML outcomes、报告渲染、GUI
+├── adapters/      # Native Git、SQLite（含 Alembic 迁移）、LLM Providers、YAML outcomes、报告渲染、GUI
 ├── cli/           # Typer 命令、版本化 JSON 输出信封与稳定退出码映射
 └── prompts/       # 版本化 LLM Prompt 模板（assessment/v1, resume/v1 等）
 schemas/           # 版本化 JSON Schema 契约（禁止静默破坏兼容）

@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, func, insert, select, update
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from git_contribution_analyzer.adapters.storage.sqlite.database import create_database_engine
 from git_contribution_analyzer.adapters.storage.sqlite.models import (
@@ -64,7 +63,9 @@ class SqliteStructuralBaselineStore:
         *,
         clear_existing: bool,
         maximum_context_paths: int = 200,
+        materialize_edge_occurrences: bool = False,
     ) -> dict[str, int]:
+        commit_list = list(git_commits)
         engine = create_database_engine(self.database_path)
         inserted_commits = 0
         inserted_files = 0
@@ -87,50 +88,67 @@ class SqliteStructuralBaselineStore:
                             structural_commit_facts.c.repository_id == repository_id
                         )
                     )
-                for commit in git_commits:
-                    paths, excluded_reason = _eligible_git_paths(commit)
-                    capped = len(paths) > maximum_context_paths
-                    edges = () if capped else tuple(combinations(paths, 2))
-                    statement = sqlite_insert(structural_commit_facts).values(
-                        repository_id=repository_id,
-                        commit_hash=commit.hash,
-                        fact_rule_version=STRUCTURAL_FACT_RULE_VERSION,
-                        occurred_at=commit.committed_at.astimezone(UTC),
-                        path_count=len(paths),
-                        edge_count=len(edges),
-                        context_capped=capped,
-                        excluded_reason=excluded_reason,
-                    )
-                    result = connection.execute(
-                        statement.on_conflict_do_nothing(
-                            index_elements=[
-                                structural_commit_facts.c.repository_id,
-                                structural_commit_facts.c.commit_hash,
-                                structural_commit_facts.c.fact_rule_version,
-                            ]
+                if not commit_list:
+                    return {
+                        "processedCommits": 0,
+                        "fileOccurrences": 0,
+                        "edgeOccurrences": 0,
+                    }
+
+                existing_hashes: set[str] = set()
+                if not clear_existing:
+                    candidate_hashes = [commit.hash for commit in commit_list]
+                    for start in range(0, len(candidate_hashes), 500):
+                        chunk = candidate_hashes[start : start + 500]
+                        existing_hashes.update(
+                            connection.execute(
+                                select(structural_commit_facts.c.commit_hash).where(
+                                    structural_commit_facts.c.repository_id == repository_id,
+                                    structural_commit_facts.c.fact_rule_version
+                                    == STRUCTURAL_FACT_RULE_VERSION,
+                                    structural_commit_facts.c.commit_hash.in_(chunk),
+                                )
+                            ).scalars()
                         )
-                    )
-                    if result.rowcount == 0:
+
+                fact_rows: list[dict[str, Any]] = []
+                file_rows: list[dict[str, Any]] = []
+                edge_rows: list[dict[str, Any]] = []
+                seen_batch: set[str] = set()
+                for commit in commit_list:
+                    if commit.hash in existing_hashes or commit.hash in seen_batch:
                         continue
+                    seen_batch.add(commit.hash)
+                    paths, excluded_reason = _eligible_git_paths(commit)
+                    path_count = len(paths)
+                    capped = path_count > maximum_context_paths
+                    edge_count = 0 if capped else path_count * (path_count - 1) // 2
+                    fact_rows.append(
+                        {
+                            "repository_id": repository_id,
+                            "commit_hash": commit.hash,
+                            "fact_rule_version": STRUCTURAL_FACT_RULE_VERSION,
+                            "occurred_at": commit.committed_at.astimezone(UTC),
+                            "path_count": path_count,
+                            "edge_count": edge_count,
+                            "context_capped": capped,
+                            "excluded_reason": excluded_reason,
+                        }
+                    )
                     inserted_commits += 1
-                    if paths:
-                        connection.execute(
-                            insert(structural_file_occurrences),
-                            [
-                                {
-                                    "repository_id": repository_id,
-                                    "commit_hash": commit.hash,
-                                    "fact_rule_version": STRUCTURAL_FACT_RULE_VERSION,
-                                    "path": path,
-                                }
-                                for path in paths
-                            ],
+                    for path in paths:
+                        file_rows.append(
+                            {
+                                "repository_id": repository_id,
+                                "commit_hash": commit.hash,
+                                "fact_rule_version": STRUCTURAL_FACT_RULE_VERSION,
+                                "path": path,
+                            }
                         )
-                        inserted_files += len(paths)
-                    if edges:
-                        connection.execute(
-                            insert(structural_edge_occurrences),
-                            [
+                    inserted_files += path_count
+                    if materialize_edge_occurrences and edge_count > 0:
+                        for left, right in combinations(paths, 2):
+                            edge_rows.append(
                                 {
                                     "repository_id": repository_id,
                                     "commit_hash": commit.hash,
@@ -138,10 +156,24 @@ class SqliteStructuralBaselineStore:
                                     "left_path": left,
                                     "right_path": right,
                                 }
-                                for left, right in edges
-                            ],
-                        )
-                        inserted_edges += len(edges)
+                            )
+                        inserted_edges += edge_count
+
+                for start in range(0, len(fact_rows), 1000):
+                    connection.execute(
+                        insert(structural_commit_facts),
+                        fact_rows[start : start + 1000],
+                    )
+                for start in range(0, len(file_rows), 2000):
+                    connection.execute(
+                        insert(structural_file_occurrences),
+                        file_rows[start : start + 2000],
+                    )
+                for start in range(0, len(edge_rows), 2000):
+                    connection.execute(
+                        insert(structural_edge_occurrences),
+                        edge_rows[start : start + 2000],
+                    )
         finally:
             engine.dispose()
         return {

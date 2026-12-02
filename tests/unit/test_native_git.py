@@ -81,4 +81,4 @@ def test_should_resolve_reachability_and_release_tags_in_bulk(
     }
     assert not any(command[:2] == ("merge-base", "--is-ancestor") for command in commands)
     assert not any(command[:2] == ("tag", "--contains") for command in commands)
-    assert sum(command[0] == "rev-list" for command in commands) == 3
+    assert sum(command[0] == "rev-list" for command in commands) == 2

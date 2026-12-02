@@ -20,7 +20,7 @@ CLI / PySide6-QML GUI
 
 - `domain`：不可变模型，以及贡献、工作量、难度和 claim 的确定性规则。
 - `application`：用例、EvidenceSnapshot、Provider task 和与仓库实现无关的 ports。
-- `adapters`：Native Git/PyDriller、SQLite、LLM Provider、YAML outcome 和报告渲染器。
+- `adapters`：Native Git、SQLite、LLM Provider、YAML outcome 和报告渲染器。
 - `cli`：Typer 命令、带版本输出 envelope 和稳定退出码映射。
 - `adapters/gui`：Qt controller、table model、按仓库调度的后台任务和 QML 资源。GUI 调用
   application facade，不解析 CLI 输出，也不直接查询 SQLite。

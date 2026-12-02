@@ -82,13 +82,13 @@ class SqliteGitIndexStore:
                     connection, repository_id
                 )
                 self._replace_refs(connection, repository_id, git_refs)
-                for commit in git_commits:
-                    self._insert_commit(
-                        connection,
-                        repository_id,
-                        commit,
-                        protected_alias_ids,
-                    )
+                self._insert_commits_batch(
+                    connection,
+                    repository_id,
+                    list(git_commits),
+                    protected_alias_ids,
+                    clear_existing=clear_existing,
+                )
                 self._replace_delivery(connection, repository_id, deliveries)
         except Exception as exc:
             if isinstance(exc, WorkspaceError):
@@ -155,57 +155,85 @@ class SqliteGitIndexStore:
                 )
             )
 
-    def _insert_commit(
+    def _insert_commits_batch(
         self,
         connection: Connection,
         repository_id: str,
-        commit: GitCommit,
+        commit_list: list[GitCommit],
         protected_alias_ids: set[str],
+        *,
+        clear_existing: bool,
     ) -> None:
-        alias_id = self._resolve_alias(
-            connection,
-            repository_id,
-            commit.author,
-            protected_alias_ids,
-        )
-        commit_statement = sqlite_insert(commits).values(
-            repository_id=repository_id,
-            hash=commit.hash,
-            author_alias_id=alias_id,
-            committer_name=commit.committer_name,
-            committer_email=commit.committer_email,
-            authored_at=commit.authored_at.astimezone(UTC),
-            committed_at=commit.committed_at.astimezone(UTC),
-            subject=commit.subject,
-            body=commit.body,
-            is_merge=commit.is_merge,
-            tree_hash=commit.tree_hash,
-            patch_id=commit.patch_id,
-            reverts_hash=commit.reverts_hash,
-            insertions=commit.insertions,
-            deletions=commit.deletions,
-            files_changed=len(commit.changes),
-        )
-        result = connection.execute(
-            commit_statement.on_conflict_do_nothing(
-                index_elements=[commits.c.repository_id, commits.c.hash]
-            )
-        )
-        if result.rowcount == 0:
+        if not commit_list:
             return
-        for parent_index, parent_hash in enumerate(commit.parents):
-            connection.execute(
-                insert(commit_parents).values(
-                    repository_id=repository_id,
-                    commit_hash=commit.hash,
-                    parent_index=parent_index,
-                    parent_hash=parent_hash,
+        existing_hashes: set[str] = set()
+        if not clear_existing:
+            candidate_hashes = [commit.hash for commit in commit_list]
+            for start in range(0, len(candidate_hashes), 500):
+                chunk = candidate_hashes[start : start + 500]
+                existing_hashes.update(
+                    connection.execute(
+                        select(commits.c.hash).where(
+                            commits.c.repository_id == repository_id,
+                            commits.c.hash.in_(chunk),
+                        )
+                    ).scalars()
                 )
+
+        alias_cache: dict[tuple[str, str], str] = {}
+        person_cache: dict[str, str] = {}
+        commit_rows: list[dict[str, Any]] = []
+        parent_rows: list[dict[str, Any]] = []
+        change_rows: list[dict[str, Any]] = []
+        seen_batch: set[str] = set()
+
+        for commit in commit_list:
+            if commit.hash in existing_hashes or commit.hash in seen_batch:
+                continue
+            seen_batch.add(commit.hash)
+            alias_key = (commit.author.name, commit.author.email.lower())
+            alias_id = alias_cache.get(alias_key)
+            if alias_id is None:
+                alias_id = self._resolve_alias(
+                    connection,
+                    repository_id,
+                    commit.author,
+                    protected_alias_ids,
+                    person_cache=person_cache,
+                )
+                alias_cache[alias_key] = alias_id
+
+            commit_rows.append(
+                {
+                    "repository_id": repository_id,
+                    "hash": commit.hash,
+                    "author_alias_id": alias_id,
+                    "committer_name": commit.committer_name,
+                    "committer_email": commit.committer_email,
+                    "authored_at": commit.authored_at.astimezone(UTC),
+                    "committed_at": commit.committed_at.astimezone(UTC),
+                    "subject": commit.subject,
+                    "body": commit.body,
+                    "is_merge": commit.is_merge,
+                    "tree_hash": commit.tree_hash,
+                    "patch_id": commit.patch_id,
+                    "reverts_hash": commit.reverts_hash,
+                    "insertions": commit.insertions,
+                    "deletions": commit.deletions,
+                    "files_changed": len(commit.changes),
+                }
             )
-        if commit.changes:
-            connection.execute(
-                insert(file_changes),
-                [
+            for parent_index, parent_hash in enumerate(commit.parents):
+                parent_rows.append(
+                    {
+                        "repository_id": repository_id,
+                        "commit_hash": commit.hash,
+                        "parent_index": parent_index,
+                        "parent_hash": parent_hash,
+                    }
+                )
+            for change in commit.changes:
+                change_rows.append(
                     {
                         "repository_id": repository_id,
                         "commit_hash": commit.hash,
@@ -217,9 +245,14 @@ class SqliteGitIndexStore:
                         "insertions": change.insertions,
                         "deletions": change.deletions,
                     }
-                    for change in commit.changes
-                ],
-            )
+                )
+
+        for start in range(0, len(commit_rows), 500):
+            connection.execute(insert(commits), commit_rows[start : start + 500])
+        for start in range(0, len(parent_rows), 1000):
+            connection.execute(insert(commit_parents), parent_rows[start : start + 1000])
+        for start in range(0, len(change_rows), 1000):
+            connection.execute(insert(file_changes), change_rows[start : start + 1000])
 
     def _resolve_alias(
         self,
@@ -227,6 +260,8 @@ class SqliteGitIndexStore:
         repository_id: str,
         identity: GitIdentity,
         protected_alias_ids: set[str],
+        *,
+        person_cache: dict[str, str] | None = None,
     ) -> str:
         alias_id = str(
             uuid5(
@@ -234,34 +269,45 @@ class SqliteGitIndexStore:
                 f"{repository_id}:alias:{identity.name}:{identity.email.lower()}",
             )
         )
-        person_id = str(
-            uuid5(
-                NAMESPACE_URL,
-                f"{repository_id}:person:{identity.canonical_email.lower()}",
-            )
-        )
-        person_statement = sqlite_insert(persons).values(
-            id=person_id,
-            repository_id=repository_id,
-            canonical_name=identity.canonical_name,
-            canonical_email=identity.canonical_email.lower(),
-            kind="HUMAN",
-            confirmed=identity.confirmed,
-        )
-        connection.execute(
-            person_statement.on_conflict_do_update(
-                index_elements=[persons.c.repository_id, persons.c.canonical_email],
-                set_={"confirmed": persons.c.confirmed | identity.confirmed},
-            )
-        )
-        person_id = str(
-            connection.execute(
-                select(persons.c.id).where(
-                    persons.c.repository_id == repository_id,
-                    persons.c.canonical_email == identity.canonical_email.lower(),
+        canonical_email_lower = identity.canonical_email.lower()
+        person_id = person_cache.get(canonical_email_lower) if person_cache is not None else None
+        if person_id is None:
+            candidate_person_id = str(
+                uuid5(
+                    NAMESPACE_URL,
+                    f"{repository_id}:person:{canonical_email_lower}",
                 )
-            ).scalar_one()
-        )
+            )
+            person_statement = sqlite_insert(persons).values(
+                id=candidate_person_id,
+                repository_id=repository_id,
+                canonical_name=identity.canonical_name,
+                canonical_email=canonical_email_lower,
+                kind="HUMAN",
+                confirmed=identity.confirmed,
+            )
+            connection.execute(
+                person_statement.on_conflict_do_update(
+                    index_elements=[persons.c.repository_id, persons.c.canonical_email],
+                    set_={"confirmed": persons.c.confirmed | identity.confirmed},
+                )
+            )
+            person_id = str(
+                connection.execute(
+                    select(persons.c.id).where(
+                        persons.c.repository_id == repository_id,
+                        persons.c.canonical_email == canonical_email_lower,
+                    )
+                ).scalar_one()
+            )
+            if person_cache is not None:
+                person_cache[canonical_email_lower] = person_id
+        elif identity.confirmed:
+            connection.execute(
+                update(persons)
+                .where(persons.c.id == person_id)
+                .values(confirmed=True)
+            )
         alias_statement = sqlite_insert(identity_aliases).values(
             id=alias_id,
             repository_id=repository_id,
@@ -311,8 +357,8 @@ class SqliteGitIndexStore:
             }
             for delivery in deliveries
         ]
-        if values:
-            connection.execute(insert(commit_delivery), values)
+        for start in range(0, len(values), 1000):
+            connection.execute(insert(commit_delivery), values[start : start + 1000])
 
     def relation_summaries(self) -> list[dict[str, Any]]:
         engine = create_database_engine(self.database_path)

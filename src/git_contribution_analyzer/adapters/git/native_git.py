@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import re
 import subprocess
+import threading
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from git_contribution_analyzer.adapters.git.pydriller_history import PyDrillerChangeReader
 from git_contribution_analyzer.domain.errors import WorkspaceError
 from git_contribution_analyzer.domain.models.git_history import (
     GitCommit,
@@ -16,6 +17,23 @@ from git_contribution_analyzer.domain.models.git_history import (
 )
 
 REVERT_PATTERN = re.compile(r"This reverts commit ([0-9a-fA-F]{7,64})\.")
+
+_COMMIT_MARKER = b"\x1e\x02GCA_COMMIT\x1f"
+_HEADER_END = b"\x1fGCA_END\x03\x1e"
+_BATCHED_LOG_FORMAT = (
+    "%x1e%x02GCA_COMMIT%x1f"
+    "%H%x00%P%x00%an%x00%ae%x00%cn%x00%ce%x00%aI%x00%cI%x00%T%x00%s%x00%b"
+    "%x1fGCA_END%x03%x1e"
+)
+_CHANGE_TYPE_MAP = {
+    "A": "ADD",
+    "M": "MODIFY",
+    "D": "DELETE",
+    "R": "RENAME",
+    "C": "COPY",
+    "T": "MODIFY",
+}
+_BATCH_SIZE = 400
 
 
 class NativeGitHistory:
@@ -28,6 +46,7 @@ class NativeGitHistory:
         *arguments: str,
         input_bytes: bytes | None = None,
         check: bool = True,
+        timeout: int = 120,
     ) -> subprocess.CompletedProcess[bytes]:
         try:
             return subprocess.run(
@@ -35,7 +54,7 @@ class NativeGitHistory:
                 input=input_bytes,
                 check=check,
                 capture_output=True,
-                timeout=60,
+                timeout=timeout,
             )
         except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             raise WorkspaceError(f"Git command failed: {' '.join(arguments)}") from exc
@@ -92,19 +111,38 @@ class NativeGitHistory:
         return frozenset(self._rev_list(ref_name))
 
     def first_release_tags(self, commit_hashes: Iterable[str]) -> dict[str, str]:
+        """利用单次内存父图 + 时间升序剪枝 DFS 定位每个提交最早所属的发布 Tag."""
         wanted = set(commit_hashes)
         if not wanted:
             return {}
-        release_tags: dict[str, str] = {}
+        tag_refs = [git_ref for git_ref in self.list_refs() if git_ref.ref_type == "TAG"]
+        if not tag_refs:
+            return {}
         release_times = self.release_times()
-        tags = sorted(
-            (git_ref.name for git_ref in self.list_refs() if git_ref.ref_type == "TAG"),
-            key=lambda tag: (release_times.get(tag, datetime.max.replace(tzinfo=UTC)), tag),
+        ordered_tags = sorted(
+            tag_refs,
+            key=lambda ref: (
+                release_times.get(ref.name, datetime.max.replace(tzinfo=UTC)),
+                ref.name,
+            ),
         )
-        for tag in tags:
-            for commit_hash in self._rev_list(tag):
+        parent_graph = self._parent_graph("--all")
+        visited: set[str] = set()
+        release_tags: dict[str, str] = {}
+        for tag_ref in ordered_tags:
+            if tag_ref.commit_hash in visited:
+                continue
+            stack = [tag_ref.commit_hash]
+            while stack:
+                commit_hash = stack.pop()
+                if commit_hash in visited:
+                    continue
+                visited.add(commit_hash)
                 if commit_hash in wanted:
-                    release_tags.setdefault(commit_hash, tag)
+                    release_tags[commit_hash] = tag_ref.name
+                parents = parent_graph.get(commit_hash)
+                if parents:
+                    stack.extend(parents)
             if len(release_tags) == len(wanted):
                 break
         return release_tags
@@ -168,13 +206,19 @@ class NativeGitHistory:
 
     def read_commits(self, commit_hashes: Iterable[str]) -> tuple[GitCommit, ...]:
         hashes = tuple(commit_hashes)
-        changes_by_commit = PyDrillerChangeReader(self.repository_root).read_changes(hashes)
-        metadata = self._read_metadata(hashes)
+        if not hashes:
+            return ()
+        metadata, changes_by_commit = self._read_metadata_and_changes(hashes)
+        unique_authors = {
+            (fields[2], fields[3])
+            for fields in metadata.values()
+        }
+        self._prime_mailmap_cache(unique_authors)
         patch_ids = self._patch_ids(hashes)
         return tuple(
             self._build_commit(
                 metadata[commit_hash],
-                changes=changes_by_commit.get(commit_hash),
+                changes=changes_by_commit.get(commit_hash, ()),
                 patch_id=patch_ids.get(commit_hash),
             )
             for commit_hash in hashes
@@ -183,15 +227,66 @@ class NativeGitHistory:
     def read_commit(self, commit_hash: str) -> GitCommit:
         return self.read_commits((commit_hash,))[0]
 
+    def _read_metadata_and_changes(
+        self,
+        hashes: tuple[str, ...],
+    ) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[GitFileChange, ...]]]:
+        """单次批量流式调用 `git log --raw --numstat -M -z`, 零 blob 解压提取元数据与文件变更."""
+        metadata: dict[str, tuple[str, ...]] = {}
+        changes_by_commit: dict[str, tuple[GitFileChange, ...]] = {}
+        for start in range(0, len(hashes), _BATCH_SIZE):
+            batch = hashes[start : start + _BATCH_SIZE]
+            stdin_payload = ("\n".join(batch) + "\n").encode("ascii")
+            raw = self._run(
+                "log",
+                "--no-walk=unsorted",
+                "--stdin",
+                "--root",
+                "--raw",
+                "--numstat",
+                "-M",
+                "-z",
+                f"--format={_BATCHED_LOG_FORMAT}",
+                input_bytes=stdin_payload,
+            ).stdout
+            for chunk in raw.split(_COMMIT_MARKER):
+                if not chunk:
+                    continue
+                header_bytes, sep, diff_bytes = chunk.partition(_HEADER_END)
+                if not sep:
+                    continue
+                decoded_header = header_bytes.decode("utf-8", errors="replace")
+                fields = tuple(decoded_header.split("\x00", maxsplit=10))
+                if len(fields) != 11:
+                    raise WorkspaceError("Unexpected batched commit metadata format")
+                commit_hash = fields[0]
+                metadata[commit_hash] = fields
+                changes_by_commit[commit_hash] = _parse_raw_and_numstat_z(diff_bytes)
+
+        missing = set(hashes).difference(metadata)
+        if missing:
+            raise WorkspaceError(f"Missing commit metadata for {len(missing)} commits")
+        return metadata, changes_by_commit
+
     def _read_metadata(self, hashes: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
         metadata: dict[str, tuple[str, ...]] = {}
+        if not hashes:
+            return metadata
         commit_format = (
             "%H%x00%P%x00%an%x00%ae%x00%cn%x00%ce%x00%aI%x00%cI%x00"
             "%T%x00%s%x00%b%x1e"
         )
-        for start in range(0, len(hashes), 200):
-            batch = hashes[start : start + 200]
-            raw = self._run("show", "-s", f"--format={commit_format}", *batch).stdout
+        for start in range(0, len(hashes), _BATCH_SIZE):
+            batch = hashes[start : start + _BATCH_SIZE]
+            stdin_payload = ("\n".join(batch) + "\n").encode("ascii")
+            raw = self._run(
+                "log",
+                "--no-walk=unsorted",
+                "--stdin",
+                "-s",
+                f"--format={commit_format}",
+                input_bytes=stdin_payload,
+            ).stdout
             for record in raw.split(b"\x1e"):
                 decoded = record.lstrip(b"\r\n").decode("utf-8", errors="replace")
                 if not decoded.strip():
@@ -243,6 +338,39 @@ class NativeGitHistory:
             reverts_hash=revert_match.group(1) if revert_match else None,
         )
 
+    def _prime_mailmap_cache(self, authors: Iterable[tuple[str, str]]) -> None:
+        """通过单次 `git check-mailmap --stdin` 批量解析所有未缓存作者身份."""
+        pending: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for name, email in authors:
+            key = (name, email.lower())
+            if key not in self._mailmap_cache and key not in seen:
+                seen.add(key)
+                pending.append((name, email))
+        if not pending:
+            return
+        stdin_lines = "".join(f"{name} <{email}>\n" for name, email in pending).encode("utf-8")
+        result = self._run("check-mailmap", "--stdin", input_bytes=stdin_lines, check=False)
+        if result.returncode != 0:
+            for name, email in pending:
+                self._mailmap_cache[(name, email.lower())] = (
+                    name,
+                    email.lower(),
+                    "EXACT_EMAIL",
+                    False,
+                )
+            return
+        output_lines = result.stdout.decode("utf-8", errors="replace").splitlines()
+        if len(output_lines) != len(pending):
+            # 若输入含异常换行导致行数不齐, 回退到逐条解析保证正确性
+            for name, email in pending:
+                self._resolve_mailmap(name, email)
+            return
+        for (name, email), mapped in zip(pending, output_lines, strict=True):
+            self._mailmap_cache[(name, email.lower())] = _parse_mailmap_line(
+                name, email, mapped.strip()
+            )
+
     def _resolve_mailmap(self, name: str, email: str) -> tuple[str, str, str, bool]:
         cache_key = (name, email.lower())
         cached = self._mailmap_cache.get(cache_key)
@@ -254,89 +382,86 @@ class NativeGitHistory:
             self._mailmap_cache[cache_key] = resolved
             return resolved
         mapped = result.stdout.decode("utf-8", errors="replace").strip()
-        match = re.fullmatch(r"(.*) <([^>]+)>", mapped)
-        if not match:
-            resolved = (name, email.lower(), "EXACT_EMAIL", False)
-            self._mailmap_cache[cache_key] = resolved
-            return resolved
-        canonical_name, canonical_email = match.group(1), match.group(2).lower()
-        changed = canonical_name != name or canonical_email != email.lower()
-        resolved = (
-            canonical_name,
-            canonical_email,
-            "MAILMAP" if changed else "EXACT_EMAIL",
-            changed,
-        )
+        resolved = _parse_mailmap_line(name, email, mapped)
         self._mailmap_cache[cache_key] = resolved
         return resolved
 
     def _file_changes(self, commit_hash: str) -> tuple[GitFileChange, ...]:
-        status_data = self._run(
-            "diff-tree", "--root", "--no-commit-id", "-r", "-M", "--name-status", "-z", commit_hash
+        raw = self._run(
+            "diff-tree",
+            "--root",
+            "--no-commit-id",
+            "-r",
+            "-M",
+            "--raw",
+            "--numstat",
+            "-z",
+            commit_hash,
         ).stdout
-        tokens = status_data.decode("utf-8", errors="replace").split("\x00")
-        stats = self._numstat(commit_hash)
-        changes: list[GitFileChange] = []
-        index = 0
-        while index < len(tokens) and tokens[index]:
-            status = tokens[index]
-            index += 1
-            code = status[0]
-            old_path: str | None
-            new_path: str | None
-            if code in {"R", "C"}:
-                old_path, new_path = tokens[index], tokens[index + 1]
-                index += 2
-            else:
-                path = tokens[index]
-                index += 1
-                old_path = None if code == "A" else path
-                new_path = None if code == "D" else path
-            stat_key = new_path or old_path or ""
-            insertions, deletions, is_binary = stats.get(stat_key, (0, 0, False))
-            changes.append(
-                GitFileChange(
-                    old_path=old_path,
-                    new_path=new_path,
-                    change_type={
-                        "A": "ADD",
-                        "M": "MODIFY",
-                        "D": "DELETE",
-                        "R": "RENAME",
-                        "C": "COPY",
-                    }.get(code, "MODIFY"),
-                    is_binary=is_binary,
-                    insertions=insertions,
-                    deletions=deletions,
-                )
-            )
-        return tuple(changes)
-
-    def _numstat(self, commit_hash: str) -> dict[str, tuple[int, int, bool]]:
-        output = self._text("diff-tree", "--root", "--no-commit-id", "-r", "--numstat", commit_hash)
-        stats: dict[str, tuple[int, int, bool]] = {}
-        for line in output.splitlines():
-            parts = line.split("\t", maxsplit=2)
-            if len(parts) != 3:
-                continue
-            added, deleted, path = parts
-            is_binary = added == "-" or deleted == "-"
-            stats[path] = (
-                0 if is_binary else int(added),
-                0 if is_binary else int(deleted),
-                is_binary,
-            )
-        return stats
+        return _parse_raw_and_numstat_z(raw)
 
     def _patch_ids(self, hashes: tuple[str, ...]) -> dict[str, str]:
+        """以流式管道连接 `git log -p` 与 `git patch-id --stable`, 消除大 diff 内存峰值."""
         patch_ids: dict[str, str] = {}
-        for start in range(0, len(hashes), 100):
-            batch = hashes[start : start + 100]
-            diff = self._run("show", "--pretty=format:commit %H", "--binary", *batch).stdout
-            result = self._run("patch-id", "--stable", input_bytes=diff, check=False)
-            if result.returncode != 0:
+        if not hashes:
+            return patch_ids
+        for start in range(0, len(hashes), _BATCH_SIZE):
+            batch = hashes[start : start + _BATCH_SIZE]
+            stdin_payload = ("\n".join(batch) + "\n").encode("ascii")
+            try:
+                diff_proc = subprocess.Popen(
+                    [
+                        "git",
+                        "-C",
+                        str(self.repository_root),
+                        "log",
+                        "--no-walk=unsorted",
+                        "--stdin",
+                        "--root",
+                        "-p",
+                        "--binary",
+                        "--pretty=format:commit %H",
+                    ],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                patch_proc = subprocess.Popen(
+                    ["git", "-C", str(self.repository_root), "patch-id", "--stable"],
+                    stdin=diff_proc.stdout,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+            except OSError as exc:
+                raise WorkspaceError("Unable to calculate stable patch IDs") from exc
+
+            assert diff_proc.stdin is not None
+            assert diff_proc.stdout is not None
+            diff_proc.stdout.close()
+
+            def _feed_hashes(pipe: object = diff_proc.stdin, data: bytes = stdin_payload) -> None:
+                try:
+                    pipe.write(data)  # type: ignore[attr-defined]
+                except BrokenPipeError:
+                    pass
+                finally:
+                    with contextlib.suppress(OSError):
+                        pipe.close()  # type: ignore[attr-defined]
+
+            feeder = threading.Thread(target=_feed_hashes, daemon=True)
+            feeder.start()
+            try:
+                patch_stdout, _ = patch_proc.communicate(timeout=180)
+                diff_proc.wait(timeout=60)
+                feeder.join(timeout=5)
+            except subprocess.TimeoutExpired as exc:
+                diff_proc.kill()
+                patch_proc.kill()
+                raise WorkspaceError("Timed out calculating stable patch IDs") from exc
+
+            if diff_proc.returncode != 0 or patch_proc.returncode != 0:
                 raise WorkspaceError("Unable to calculate stable patch IDs")
-            for line in result.stdout.decode("ascii", errors="replace").splitlines():
+            for line in patch_stdout.decode("ascii", errors="replace").splitlines():
                 fields = line.split()
                 if len(fields) == 2:
                     patch_ids[fields[1]] = fields[0]
@@ -380,3 +505,100 @@ class NativeGitHistory:
             raise WorkspaceError(f"Unable to resolve Git revision range: {rev_spec}")
         lines = result.stdout.decode("ascii", errors="replace").splitlines()
         return frozenset(line.strip() for line in lines if line.strip())
+
+
+def _parse_mailmap_line(name: str, email: str, mapped: str) -> tuple[str, str, str, bool]:
+    match = re.fullmatch(r"(.*) <([^>]+)>", mapped)
+    if not match:
+        return (name, email.lower(), "EXACT_EMAIL", False)
+    canonical_name, canonical_email = match.group(1), match.group(2).lower()
+    changed = canonical_name != name or canonical_email != email.lower()
+    return (
+        canonical_name,
+        canonical_email,
+        "MAILMAP" if changed else "EXACT_EMAIL",
+        changed,
+    )
+
+
+def _parse_raw_and_numstat_z(diff_bytes: bytes) -> tuple[GitFileChange, ...]:
+    """解析 `git log/diff-tree --raw --numstat -M -z` 输出, 识别二进制与 160000 Gitlink."""
+    stripped = diff_bytes.lstrip(b"\r\n\x00")
+    if not stripped:
+        return ()
+    tokens = stripped.split(b"\x00")
+    raw_entries: list[tuple[str, str, str, str | None, str | None]] = []
+    numstats: dict[tuple[str | None, str], tuple[int, int, bool]] = {}
+
+    index = 0
+    total = len(tokens)
+    while index < total:
+        token = tokens[index]
+        if not token:
+            index += 1
+            continue
+        cleaned = token.lstrip(b"\r\n")
+        if cleaned.startswith(b":"):
+            parts = cleaned[1:].decode("ascii", errors="replace").split()
+            if len(parts) < 5:
+                index += 1
+                continue
+            a_mode, b_mode, status = parts[0], parts[1], parts[4]
+            code = status[0]
+            if code in {"R", "C"}:
+                if index + 2 >= total:
+                    break
+                old_path: str | None = tokens[index + 1].decode("utf-8", errors="replace")
+                new_path: str | None = tokens[index + 2].decode("utf-8", errors="replace")
+                index += 3
+            else:
+                if index + 1 >= total:
+                    break
+                path = tokens[index + 1].decode("utf-8", errors="replace")
+                old_path = None if code == "A" else path
+                new_path = None if code == "D" else path
+                index += 2
+            raw_entries.append((a_mode, b_mode, code, old_path, new_path))
+        elif b"\t" in cleaned:
+            decoded = cleaned.decode("utf-8", errors="replace")
+            parts = decoded.split("\t", maxsplit=2)
+            if len(parts) == 3:
+                added, deleted, path_part = parts
+                is_binary = added == "-" or deleted == "-"
+                insertions = 0 if is_binary else int(added)
+                deletions = 0 if is_binary else int(deleted)
+                if path_part == "":
+                    if index + 2 >= total:
+                        break
+                    old_p = tokens[index + 1].decode("utf-8", errors="replace")
+                    new_p = tokens[index + 2].decode("utf-8", errors="replace")
+                    numstats[(old_p, new_p)] = (insertions, deletions, is_binary)
+                    index += 3
+                else:
+                    numstats[(None, path_part)] = (insertions, deletions, is_binary)
+                    index += 1
+            else:
+                index += 1
+        else:
+            index += 1
+
+    changes: list[GitFileChange] = []
+    for a_mode, b_mode, code, old_path, new_path in raw_entries:
+        if code in {"R", "C"} and old_path is not None and new_path is not None:
+            insertions, deletions, is_binary = numstats.get((old_path, new_path), (0, 0, False))
+        else:
+            stat_path = new_path or old_path or ""
+            insertions, deletions, is_binary = numstats.get((None, stat_path), (0, 0, False))
+        if "160000" in (a_mode, b_mode):
+            is_binary = True
+        changes.append(
+            GitFileChange(
+                old_path=old_path,
+                new_path=new_path,
+                change_type=_CHANGE_TYPE_MAP.get(code, "MODIFY"),
+                is_binary=is_binary,
+                insertions=insertions,
+                deletions=deletions,
+            )
+        )
+    return tuple(changes)

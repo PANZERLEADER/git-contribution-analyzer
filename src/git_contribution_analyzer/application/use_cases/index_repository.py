@@ -9,7 +9,10 @@ from uuid import uuid4
 from git_contribution_analyzer import __version__
 from git_contribution_analyzer.adapters.git.native_git import NativeGitHistory
 from git_contribution_analyzer.adapters.git.repository_discovery import discover_repository
-from git_contribution_analyzer.adapters.storage.sqlite.database import initialize_database
+from git_contribution_analyzer.adapters.storage.sqlite.database import (
+    compact_database,
+    initialize_database,
+)
 from git_contribution_analyzer.adapters.storage.sqlite.git_index import SqliteGitIndexStore
 from git_contribution_analyzer.adapters.storage.sqlite.structural_baseline import (
     SqliteStructuralBaselineStore,
@@ -90,15 +93,24 @@ def index_repository(
         structural_store: StructuralBaselineStore = SqliteStructuralBaselineStore(
             layout.database, str(repository.root)
         )
-        structural_stats = structural_store.sync_commit_facts(
-            new_commits,
-            clear_existing=full_rebuild,
-        )
+        if full_rebuild or new_commits:
+            structural_stats = structural_store.sync_commit_facts(
+                new_commits,
+                clear_existing=full_rebuild,
+            )
+        else:
+            structural_stats = {
+                "processedCommits": 0,
+                "fileOccurrences": 0,
+                "edgeOccurrences": 0,
+            }
         stale_baselines = _mark_unreachable_structural_baselines(
             history,
             structural_store,
         )
         structural_stats = {**structural_stats, "staleBaselines": stale_baselines}
+        if full_rebuild:
+            compact_database(layout.database)
         stats = store.stats()
         _update_metadata(layout, stats, git_refs, config.default_branch)
 
@@ -212,14 +224,20 @@ def _resolve_delivery(
                 related_commit_hash=duplicate,
             )
 
+    exact_hashes = set(hashes)
     for row in relations:
         reverted_prefix = row.get("reverts_hash")
         revert_hash = str(row["hash"])
         if not reverted_prefix or deliveries[revert_hash].status not in {"LANDED", "RELEASED"}:
             continue
-        reverted_hash = next(
-            (commit_hash for commit_hash in hashes if commit_hash.startswith(str(reverted_prefix))),
-            None,
+        prefix_str = str(reverted_prefix)
+        reverted_hash = (
+            prefix_str
+            if prefix_str in exact_hashes
+            else next(
+                (commit_hash for commit_hash in hashes if commit_hash.startswith(prefix_str)),
+                None,
+            )
         )
         if reverted_hash is None:
             continue

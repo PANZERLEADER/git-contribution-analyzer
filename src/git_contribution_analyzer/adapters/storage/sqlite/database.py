@@ -28,10 +28,27 @@ def create_database_engine(path: Path) -> Engine:
         cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA temp_store=MEMORY")
+        cursor.execute("PRAGMA cache_size=-65536")
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
     return engine
+
+
+def compact_database(path: Path) -> None:
+    """在全量重建后截断 WAL 并执行 VACUUM 回收已删除行占用的磁盘空间."""
+    if not path.is_file():
+        return
+    engine = create_database_engine(path)
+    try:
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
+            connection.execute(text("VACUUM"))
+            connection.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
+    finally:
+        engine.dispose()
 
 
 def _alembic_config(path: Path) -> Config:

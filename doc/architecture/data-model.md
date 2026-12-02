@@ -60,7 +60,7 @@ the field is absent.
 |---|---|
 | `structural_commit_facts` | Eligible indexed commit metadata and fact-rule version |
 | `structural_file_occurrences` | Every nonzero eligible file occurrence by commit |
-| `structural_edge_occurrences` | Every nonzero canonical file-pair occurrence by commit |
+| `structural_edge_occurrences` | Legacy optional file-pair occurrence table retained for backward-compatible migrations; left unmaterialized by default since pair couplings are computed on demand from `structural_file_occurrences` to keep SQLite compact |
 | `structural_baselines` | Immutable repository/branch/scope/cutoff baseline identity and state |
 | `structural_file_counts` | Lifetime and recent file counts for one baseline |
 | `structural_edge_counts` | Lifetime and recent pair counts for one baseline |

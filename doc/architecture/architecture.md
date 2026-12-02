@@ -20,7 +20,7 @@ CLI / PySide6-QML GUI
 
 - `domain`: immutable models and deterministic contribution, workload, difficulty and claim rules.
 - `application`: use cases, snapshots, provider tasks and repository-independent ports.
-- `adapters`: Native Git/PyDriller, SQLite, LLM providers, YAML outcomes and report renderers.
+- `adapters`: Native Git, SQLite, LLM providers, YAML outcomes and report renderers.
 - `cli`: Typer commands, versioned output envelopes and stable exit-code mapping.
 - `adapters/gui`: Qt controllers, table models, per-repository background task scheduling and QML
   resources. It calls the application facade and never parses CLI output or queries SQLite directly.
