@@ -7,14 +7,14 @@
 
 [English](README.md) | [在线交互式 HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [安装指南](doc/zh-CN/installation.md) | [MCP 2.0 指南](doc/zh-CN/mcp-guide.md) | [版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 0.8.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
+![GCA 0.8.1 架构与核心能力总览](doc/assets/gca-overview-card.svg)
 
 GCA 是一个在本地运行、以证据为基础的 Git 贡献分析工具，同时提供零摩擦的 `gca` CLI、零新增依赖的
 只读 **MCP 2.0 Server**（Tools、Prompts 与 Resources）、本地 **Brag Document 与成果簿账本**、
 单文件离线交互式 **HTML 报告** 与可选的跨平台 `gca-gui` 桌面应用。它将可重复验证的 Git 仓库事实，
 与确定性规则、LLM 辅助解释严格分离。
 
-GCA **0.8.0** 打通了“10 秒零摩擦上手 -> 日常复盘沉淀 -> 年度晋升作品集 -> AI Agent 防幻觉底座”的完整闭环：
+GCA **0.8.1** 打通了“10 秒零摩擦上手 -> 日常复盘沉淀 -> 年度晋升作品集 -> AI Agent 防幻觉底座”的完整闭环：
 
 - **10 秒零摩擦首跑（`gca recap --open`）**：在任意 Git 仓库内无需预先 `init` 或手动填写 `--person` ——
   自动读取本地 `git config user.email`、自动轻量建库/增量同步 `.gca/`，默认汇总近 7 日已交付亮点与
@@ -39,7 +39,7 @@ GCA **0.8.0** 打通了“10 秒零摩擦上手 -> 日常复盘沉淀 -> 年度�
 
 ## 为什么选 GCA，而不是直接把 `git log` 丢给大模型？
 
-| 维度 | 直接用大模型读 `git log` | GCA (`0.8.0`) |
+| 维度 | 直接用大模型读 `git log` | GCA (`0.8.1`) |
 |---|---|---|
 | 已交付 vs 未合并分支 | 容易混为一谈 | 严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY` |
 | 多仓库、多邮箱统计 | 易遗漏或重复计数 | 确定性身份归一与 `<repoKey>:EV-xxx` 命名空间 |

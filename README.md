@@ -7,7 +7,7 @@
 
 [简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 0.8.0 Overview](doc/assets/gca-overview-card.svg)
+![GCA 0.8.1 Overview](doc/assets/gca-overview-card.svg)
 
 GCA is a local, evidence-backed Git contribution analysis tool with a zero-friction `gca` CLI, a
 zero-extra-dependency read-only **MCP 2.0 Server** (tools, prompts & resources), a local **Brag
@@ -15,7 +15,7 @@ Document & Verified Outcomes ledger**, self-contained interactive **HTML reports
 cross-platform `gca-gui` desktop application. It separates deterministic repository facts from
 rule-based and LLM-assisted interpretation.
 
-The **0.8.0** release completes the daily-to-annual developer memory loop and AI agent ecosystem:
+The **0.8.1** release completes the daily-to-annual developer memory loop and AI agent ecosystem:
 
 - **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run directly inside any Git repo with
   zero setup — GCA auto-detects local `git config user.email`, auto-initializes or incrementally
@@ -46,7 +46,7 @@ The **0.8.0** release completes the daily-to-annual developer memory loop and AI
 
 ## Why GCA vs. Raw LLM Prompts?
 
-| Capability | Raw LLM over `git log` | GCA (`0.8.0`) |
+| Capability | Raw LLM over `git log` | GCA (`0.8.1`) |
 |---|---|---|
 | Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
 | Multi-email & multi-repo merging | Manual / double-counted | Deterministic identity normalization & `<repoKey>:EV-xxx` |
