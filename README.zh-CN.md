@@ -4,6 +4,7 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/git-contribution-analyzer.svg)](https://pypi.org/project/git-contribution-analyzer/)
 [![CI](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Glama MCP Server](https://glama.ai/mcp/servers/PANZERLEADER/git-contribution-analyzer/badges/score.svg)](https://glama.ai/mcp/servers/PANZERLEADER/git-contribution-analyzer)
 
 [English](README.md) | [在线交互式 HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [安装指南](doc/zh-CN/installation.md) | [MCP 2.0 指南](doc/zh-CN/mcp-guide.md) | [开源发版 Action](doc/zh-CN/github-actions-spotlight.md) | [版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
