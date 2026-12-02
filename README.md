@@ -8,7 +8,7 @@
 
 [简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Release Spotlight Action](doc/guides/github-actions-spotlight.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 0.9.0 Overview](doc/assets/gca-overview-card.svg)
+![GCA 1.0.0 Overview](doc/assets/gca-overview-card.svg)
 
 **Developer-owned, local-first Git memory engine and read-only anti-hallucination MCP server** —
 never a manager surveillance dashboard or commit/LOC leaderboard. GCA separates verifiable Git
@@ -16,8 +16,9 @@ repository facts (`LANDED` / `RELEASED` vs `AUTHORED_ONLY` / `REVERTED`) from op
 so your weekly updates, shareable Engineering Wrapped cards, Brag Documents, resumes, and
 open-source release notes stay 100% evidence-backed.
 
-The **0.9.0** release adds **shareable anti-vanity public artifacts** on top of the zero-friction
-developer memory loop and MCP 2.0 stack:
+The **1.0.0** Production/Stable release ships a pure-native Git indexing engine (removing PyDriller
+and cutting large-repo SQLite footprint by up to 91%), 12 read-only MCP 2.0 tools, full `gca-gui`
+desktop parity, and `1.x` compatibility guarantees:
 
 - **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run in any Git repo with zero setup —
   auto-detects local `git config user.email`, auto-indexes `.gca/`, separates `LANDED+RELEASED`
@@ -31,7 +32,8 @@ developer memory loop and MCP 2.0 stack:
   milestones (`EV-xxx`), and acknowledges contributors **alphabetically with zero rankings**.
 - **Pure-Stdlib Read-Only MCP 2.0 & Claim Auditor (`gca audit`, `gca serve --mcp`, `gca outcome`, `gca brag`)**:
   Audit existing resume/weekly drafts line-by-line (`gca audit --file resume.md --open`), expose
-  **8 workspace-sandboxed tools** (including `gca_audit_claims`), 4 built-in prompts, 2 sanitized
+  **12 workspace-sandboxed tools** (covering recaps, resumes, claim audits, outcomes, Brag
+  Documents, Wrapped cards, and Release Spotlight), 4 built-in prompts, 2 sanitized
   resources, and ready-to-install plugins for Claude Code (`integrations/claude-plugin/`), Cursor
   (`integrations/cursor/`), and Agent Skills (`integrations/agent-skill/`) — zero extra runtime
   dependencies, zero source diffs or emails leaked.
@@ -47,7 +49,7 @@ developer memory loop and MCP 2.0 stack:
 
 ## Why GCA vs. Asking an LLM Directly Over `git log`?
 
-| Capability | Raw LLM over `git log` | GCA (`0.9.0`) |
+| Capability | Raw LLM over `git log` | GCA (`1.0.0`) |
 |---|---|---|
 | Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
 | Reverted commits & merge noise | Counted as shipped work | `REVERTED` isolated into rework; patch-ID deduplication |
@@ -432,6 +434,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
 - [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
 - [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [1.0.0 release](doc/releases/1.0.0.md)
 - [0.9.1 release](doc/releases/0.9.1.md)
 - [0.9.0 release](doc/releases/0.9.0.md)
 - [0.8.1 release](doc/releases/0.8.1.md)

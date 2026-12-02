@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "git-contribution-analyzer"
-version = "0.9.1"
+version = "1.0.0"
 description = "Evidence-backed Git contribution analysis with pluggable LLM providers."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -23,7 +23,7 @@ keywords = [
   "developer-tools",
 ]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Environment :: MacOS X",
   "Environment :: Win32 (MS Windows)",
@@ -41,7 +41,6 @@ dependencies = [
   "portalocker>=3.1,<5",
   "pydantic>=2.10,<3",
   "pydantic-settings>=2.7,<3",
-  "pydriller>=2.7,<3",
   "pyyaml>=6.0,<7",
   "rich>=13.9,<16",
   "sqlalchemy>=2.0,<3",

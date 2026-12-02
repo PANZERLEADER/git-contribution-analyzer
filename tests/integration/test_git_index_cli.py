@@ -139,7 +139,7 @@ def test_index_should_migrate_an_existing_workspace(tmp_path: Path) -> None:
     status = runner.invoke(app, ["status", str(repo), "--json"])
 
     assert result.exit_code == 0
-    assert json.loads(status.stdout)["data"]["toolVersion"] == "0.9.1"
+    assert json.loads(status.stdout)["data"]["toolVersion"] == "1.0.0"
     engine = _database(repo)
     with engine.connect() as connection:
         revision = connection.execute(
@@ -403,17 +403,13 @@ def test_should_rollback_entire_index_batch_when_commit_write_fails(
             connection.execute(text("SELECT COUNT(*) FROM refs")).scalar_one(),
             connection.execute(text("SELECT COUNT(*) FROM persons")).scalar_one(),
         )
-    original = store._insert_commit
-    calls = 0
+    original_insert = store._insert_commits_batch
 
-    def fail_on_second(*args, **kwargs):  # type: ignore[no-untyped-def]
-        nonlocal calls
-        calls += 1
-        if calls == 2:
-            raise RuntimeError("simulated write failure")
-        return original(*args, **kwargs)
+    def fail_after_commit_batch(*args, **kwargs):  # type: ignore[no-untyped-def]
+        original_insert(*args, **kwargs)
+        raise RuntimeError("simulated write failure")
 
-    monkeypatch.setattr(store, "_insert_commit", fail_on_second)
+    monkeypatch.setattr(store, "_insert_commits_batch", fail_after_commit_batch)
 
     with pytest.raises(WorkspaceError):
         store.write_index(history.list_refs(), commits, (), clear_existing=True)

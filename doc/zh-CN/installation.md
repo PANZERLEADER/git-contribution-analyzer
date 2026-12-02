@@ -40,8 +40,8 @@ uvx --from git-contribution-analyzer gca --version
 
 # 或从源码本地构建并安装
 python -m build
-python -m pip install dist/git_contribution_analyzer-0.8.1-py3-none-any.whl
-pipx install dist/git_contribution_analyzer-0.8.1-py3-none-any.whl
+python -m pip install dist/git_contribution_analyzer-1.0.0-py3-none-any.whl
+pipx install dist/git_contribution_analyzer-1.0.0-py3-none-any.whl
 gca --version
 ```
 

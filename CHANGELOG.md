@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-03
+
+- Graduate Git Contribution Analyzer to **1.0.0 (`Development Status :: 5 - Production/Stable`)**
+  with formal `1.x` stability guarantees across CLI commands/exit codes, all 30 versioned JSON
+  Schemas, additive SQLite migrations, 12-tool read-only MCP 2.0, and the root GitHub Action.
+- Add root `glama.json` metadata and Glama MCP score badges to bilingual READMEs.
+- Remove the obsolete `pydriller` runtime dependency (and 6 transitive packages: `gitpython`,
+  `gitdb`, `smmap`, `lizard`, `pytz`, `types-pytz`) after replacing per-commit PyDriller blob
+  loading on the hot indexing path with batched native `git log --raw --numstat -M -z` (also fixing
+  false-positive `is_binary` detection on text files while preserving missing `160000` Gitlink
+  handling), batched `git check-mailmap --stdin`, streamed `git patch-id --stable`, and single-pass
+  DAG traversal for `first_release_tags`.
+- Optimize SQLite write throughput and disk footprint: batch inserts with WAL-safe pragmas, skip
+  unqueried quadratic `structural_edge_occurrences` row materialization while preserving
+  `structural_commit_facts.edge_count` and full schema compatibility, and compact SQLite
+  (`VACUUM` + `wal_checkpoint(TRUNCATE)`) on full rebuilds (`gca index`).
+- Expand the zero-dependency read-only MCP 2.0 server from 8 to **12 tools** by adding
+  `gca_list_outcomes`, `gca_generate_brag`, `gca_generate_wrapped`, and `gca_generate_spotlight`
+  with full path/email redaction and single-repo/portfolio auto-detection.
+- Bring `gca-gui` to full `1.0.0` feature parity via `GuiApplicationFacade`, `GuiController`, and
+  `Main.qml`: add dedicated **Claim Audit** and **Wrapped & Spotlight** pages supporting
+  SVG/HTML export and one-click local preview.
+- Generate complete, deterministic Homebrew Formula runtime dependency `resource` blocks via
+  `scripts/render_homebrew_formula.py`, refresh stale version references across installation
+  guides, MCP registry docs, READMEs, `action.yml`, and SVG overview cards, and guard manifest/doc
+  version parity in `tests/e2e/test_release_readiness.py`.
+
 ## 0.9.1 - 2026-12-02
 
 - Shorten root `action.yml` `description` under 125 characters so the **GCA Release Engineering

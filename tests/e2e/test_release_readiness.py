@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import json
 import re
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
+
+from git_contribution_analyzer import __version__
 
 ROOT = Path(__file__).parents[2]
 
@@ -31,6 +36,7 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/releases/0.8.1.md",
         "doc/releases/0.9.0.md",
         "doc/releases/0.9.1.md",
+        "doc/releases/1.0.0.md",
         "doc/guides/github-actions-spotlight.md",
         "doc/guides/launch-articles-0.9.0.md",
         "doc/guides/mcp-registry-listing.md",
@@ -47,6 +53,7 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/zh-CN/release-0.8.1.md",
         "doc/zh-CN/release-0.9.0.md",
         "doc/zh-CN/release-0.9.1.md",
+        "doc/zh-CN/release-1.0.0.md",
         "action.yml",
         "scripts/benchmark_anti_hallucination.py",
         "packaging/mcp/server.json",
@@ -135,7 +142,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
         [
             "python",
             str(ROOT / "scripts" / "build_release_notes.py"),
-            "0.9.1",
+            "1.0.0",
             str(output),
         ],
         cwd=ROOT,
@@ -151,7 +158,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
     assert "????" not in content
     assert (
         "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/"
-        "v0.9.1/doc/zh-CN/release-0.9.1.md"
+        "v1.0.0/doc/zh-CN/release-1.0.0.md"
     ) in content
 
 
@@ -171,6 +178,7 @@ def test_release_language_links_should_be_absolute_and_tag_pinned() -> None:
         "0.8.1",
         "0.9.0",
         "0.9.1",
+        "1.0.0",
     )
     base = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob"
 
@@ -214,6 +222,7 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.8.1 - 2026-12-02" in changelog
     assert "## 0.9.0 - 2026-12-02" in changelog
     assert "## 0.9.1 - 2026-12-02" in changelog
+    assert "## 1.0.0 - 2026-12-03" in changelog
     pages_workflow = ROOT / ".github/workflows/pages.yml"
     assert pages_workflow.is_file()
     pages_text = pages_workflow.read_text(encoding="utf-8")
@@ -298,3 +307,46 @@ def test_should_maintain_single_source_multi_platform_agent_rules() -> None:
         assert text.startswith("---\n")
         assert f"name: {skill_file.parent.name}" in text
         assert "description:" in text
+
+
+def test_should_keep_distribution_manifests_and_docs_version_synced() -> None:
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    version = str(pyproject["project"]["version"])
+    assert version == __version__
+
+    mcp_manifest = json.loads((ROOT / "packaging/mcp/server.json").read_text(encoding="utf-8"))
+    assert mcp_manifest["version"] == version
+    assert mcp_manifest["packages"][0]["version"] == version
+
+    claude_plugin = json.loads(
+        (ROOT / "integrations/claude-plugin/.claude-plugin/plugin.json").read_text(encoding="utf-8")
+    )
+    assert claude_plugin["version"] == version
+
+    glama_manifest = json.loads((ROOT / "glama.json").read_text(encoding="utf-8"))
+    assert glama_manifest["maintainers"]
+
+    for rel in (
+        "doc/guides/installation.md",
+        "doc/zh-CN/installation.md",
+        "doc/guides/mcp-registry-listing.md",
+    ):
+        content = (ROOT / rel).read_text(encoding="utf-8")
+        assert version in content, f"Expected current version {version} in {rel}"
+
+    formula_path = ROOT / "packaging/homebrew/git-contribution-analyzer.rb"
+    formula_text = formula_path.read_text(encoding="utf-8")
+    assert f"git_contribution_analyzer-{version}.tar.gz" in formula_text
+    assert 'depends_on "rust" => :build' in formula_text
+    assert 'resource "typer" do' in formula_text
+    assert 'resource "pydantic-core" do' in formula_text
+    assert 'resource "pydriller" do' not in formula_text
+    assert "Development Status :: 5 - Production/Stable" in pyproject["project"]["classifiers"]
+
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "render_homebrew_formula.py"), "--check"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
