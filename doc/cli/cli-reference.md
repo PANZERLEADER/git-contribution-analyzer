@@ -144,6 +144,11 @@ gca portfolio wrapped <portfolio> --year 2026 --privacy public --format html --o
 gca spotlight . --format markdown
 gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --format svg --output spotlight.svg
 gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
+
+# Line-by-line Anti-Hallucination Claim Audit (single repo or portfolio)
+gca audit . --file resume.md --open
+gca audit . --file resume.md --strict --json
+gca audit . --text "- Reduced latency by 45% [EV-001]"
 ```
 
 `wrapped` excludes unmerged (`AUTHORED_ONLY`) and reverted commits from delivered counts, supports

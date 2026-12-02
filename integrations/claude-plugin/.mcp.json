@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "gca": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git-contribution-analyzer",
+        "gca",
+        "serve",
+        "--mcp",
+        "--workspace",
+        "."
+      ]
+    }
+  }
+}

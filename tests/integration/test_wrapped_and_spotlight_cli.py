@@ -368,6 +368,7 @@ def test_root_composite_action_yaml_and_public_demo_bundle(tmp_path: Path) -> No
     assert "privacy-verified demo files" in proc.stdout
     for expected in (
         "index.html",
+        "claim-audit-demo.html",
         "wrapped-public.html",
         "wrapped-public.svg",
         "wrapped-strict.svg",

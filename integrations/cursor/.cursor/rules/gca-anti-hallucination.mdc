@@ -1,0 +1,19 @@
+---
+description: Enforce GCA deterministic Git evidence & anti-hallucination guardrails when drafting recaps, Brag Documents, or resumes.
+alwaysApply: false
+---
+
+# GCA Anti-Hallucination Rule for Cursor
+
+When the user asks for a standup recap, weekly report, Brag Document, resume bullet, or release
+summary for this repository:
+
+1. Query the local read-only `gca` MCP server (`gca_generate_recap`, `gca_get_evidence`,
+   `gca_workspace_overview`) instead of guessing from raw `git log`.
+2. Before presenting any resume or review draft, call `gca_audit_claims` with the draft text and
+   resolve every `BLOCKED` finding (`UNMERGED_OR_REVERTED_EVIDENCE`, `UNVERIFIED_METRIC`,
+   `OVERCLAIMED_LEADERSHIP`, `UNKNOWN_EVIDENCE_ID`, `BARE_EVIDENCE_ID`).
+3. Keep `AUTHORED_ONLY` unmerged branches separate from `LANDED` / `RELEASED` deliverables.
+4. Pure Git evidence never unlocks `LED` claims; quantitative metrics must cite a verified
+   `OUT-xxx` entry in `outcomes.yml`.
+5. Never expose raw author emails or generate individual contributor rankings.

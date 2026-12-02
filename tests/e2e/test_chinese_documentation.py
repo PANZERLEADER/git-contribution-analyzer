@@ -29,6 +29,7 @@ REQUIRED_CHINESE_DOCUMENTS = {
     "doc/zh-CN/release-0.7.0.md": "# GCA 0.7.0",
     "doc/zh-CN/release-0.8.0.md": "# GCA 0.8.0",
     "doc/zh-CN/release-0.8.1.md": "# GCA 0.8.1",
+    "doc/zh-CN/release-0.9.0.md": "# GCA 0.9.0",
 }
 
 BILINGUAL_DOCUMENT_PAIRS = {
@@ -89,6 +90,10 @@ BILINGUAL_DOCUMENT_PAIRS = {
         "https://github.com/PANZERLEADER/git-contribution-analyzer/"
         "blob/v0.8.1/doc/zh-CN/release-0.8.1.md"
     ),
+    "doc/releases/0.9.0.md": (
+        "https://github.com/PANZERLEADER/git-contribution-analyzer/"
+        "blob/v0.9.0/doc/zh-CN/release-0.9.0.md"
+    ),
 }
 
 
@@ -124,10 +129,10 @@ def test_should_link_english_and_chinese_documentation() -> None:
         "blob/v0.2.0/doc/releases/0.2.0.md)"
     ) in chinese_release
 
-    current_chinese_release = (ROOT / "doc/zh-CN/release-0.8.1.md").read_text(
+    current_chinese_release = (ROOT / "doc/zh-CN/release-0.9.0.md").read_text(
         encoding="utf-8"
     )
     assert (
         "[English](https://github.com/PANZERLEADER/git-contribution-analyzer/"
-        "blob/v0.8.1/doc/releases/0.8.1.md)"
+        "blob/v0.9.0/doc/releases/0.9.0.md)"
     ) in current_chinese_release

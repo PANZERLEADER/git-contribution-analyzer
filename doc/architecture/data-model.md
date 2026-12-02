@@ -103,3 +103,8 @@ database backup. Migration and repository lifecycle paths are covered by integra
   Resolves release tag ranges (`--since-tag`/`--until-tag` or latest two tags), aggregates
   evidence-backed highlights and area breakdown, and sorts contributor acknowledgments
   alphabetically without individual scores, emails, or leaderboards.
+- **Anti-Hallucination Claim Audit (`schemas/audit/v1.json`)**: Versioned JSON contract for
+  line-by-line draft verification (`CLAIM_AUDIT`, `ruleVersion: "claim-audit-rules-v1"`). Checks
+  resume, Brag Document, or weekly update drafts against single-repo or portfolio Git delivery
+  statuses (`LANDED`/`RELEASED` vs `AUTHORED_ONLY`/`REVERTED`), `EV-xxx`/`<repoKey>:EV-xxx`
+  citations, `outcomes.yml` verified metrics, and leadership (`LED`) ceilings.

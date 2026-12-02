@@ -92,3 +92,7 @@ Occurrence 是可从本地 Git 重建的观察数据，低于展示阈值时也�
   （`RELEASE_SPOTLIGHT`，`ruleVersion: "spotlight-rules-v1"`）。支持显式或自动解析
   Release Tag 区间，聚合带 `EV-xxx` 溯源的核心交付亮点与模块演进，并按字母序输出贡献者致谢，
   绝不包含个人排名、评分或原始邮箱。
+- **简历与周报防幻觉审计（`schemas/audit/v1.json`）**：逐条审计简历、Brag Document 或周报
+  草稿的版本化 JSON 契约（`CLAIM_AUDIT`，`ruleVersion: "claim-audit-rules-v1"`）。自动兼容
+  单仓与多仓 Portfolio，拦截未合入/已回滚提交引用、无佐证量化指标、越级 `LED` 声明及伪造/裸
+  `EV-xxx` 引用。

@@ -11,7 +11,7 @@ Awesome MCP Servers, and `modelcontextprotocol/servers` community listings).
   for daily recaps, anti-vanity Wrapped cards, Brag Documents, and evidence-backed resumes.
 - **Transport**: `stdio` (newline-delimited JSON-RPC 2.0, pure Python 3.12+ standard library)
 - **Protocol Versions**: `2025-03-26`, `2024-11-05`
-- **Capabilities**: 7 read-only tools, 4 built-in prompts, 2 sanitized resources
+- **Capabilities**: 8 read-only tools (including `gca_audit_claims`), 4 built-in prompts, 2 sanitized resources
 - **Security Model**: Explicit `--workspace` allowlist path sandbox, read-only queries, zero source
   code diffs, author emails and host absolute paths redacted.
 - **License**: Apache-2.0

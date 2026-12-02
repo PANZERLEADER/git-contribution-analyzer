@@ -19,10 +19,19 @@
   attaches offline HTML/SVG artifacts to GitHub Releases.
 - Upgrade `scripts/build_public_demo.py` to publish Wrapped (Public & Strict SVG/HTML) and
   Release Spotlight pages to the GitHub Pages Live Demo Gallery with privacy verification.
-- Refocus bilingual READMEs around verifiable Git memory and anti-hallucination guardrails, add
-  `doc/assets/claim-audit-demo.svg`, add the reproducible offline benchmark
-  `scripts/benchmark_anti_hallucination.py` (5/5 traps deterministically blocked), refresh MCP
-  Registry metadata, and add a Homebrew Formula template (`packaging/homebrew/`).
+- Add line-by-line Anti-Hallucination Claim Audit (`gca audit --file <draft.md>|--text <claim>`,
+  `schemas/audit/v1.json`, `claim-audit-rules-v1`) and read-only MCP 2.0 tool `gca_audit_claims`
+  (8 read-only tools total), catching unmerged/reverted evidence (`AUTHORED_ONLY`/`REVERTED`),
+  unverified metrics without `outcomes.yml`, leadership (`LED`) overclaims, and broken/bare EV IDs
+  across single repositories and portfolios.
+- Ship native AI Coding Agent plugin & distribution manifests: Official MCP Registry
+  `packaging/mcp/server.json`, Claude Code plugin (`integrations/claude-plugin/`), Cursor rule &
+  MCP template (`integrations/cursor/`), cross-platform Agent Skill (`integrations/agent-skill/`),
+  and Homebrew Formula template (`packaging/homebrew/`).
+- Refocus bilingual READMEs around developer-owned verifiable Git memory (collapsing advanced
+  team/structural CLI reference under expandable sections), add `doc/assets/claim-audit-demo.svg`,
+  upgrade `scripts/build_public_demo.py` with `claim-audit-demo.html`, and add the reproducible
+  offline benchmark `scripts/benchmark_anti_hallucination.py` (5/5 traps deterministically blocked).
 
 ## 0.8.1 - 2026-12-02
 

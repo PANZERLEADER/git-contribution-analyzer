@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from git_contribution_analyzer import __version__
+from git_contribution_analyzer.adapters.reporting.audit_markdown import render_audit_markdown
 from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
@@ -24,6 +25,7 @@ from git_contribution_analyzer.adapters.reporting.wrapped_markdown import render
 from git_contribution_analyzer.adapters.reporting.wrapped_svg import render_wrapped_svg
 from git_contribution_analyzer.adapters.workspace.portfolio_workspace import FilePortfolioStore
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
+from git_contribution_analyzer.application.use_cases.audit_claims import audit_claims
 from git_contribution_analyzer.application.use_cases.generate_brag import generate_portfolio_brag
 from git_contribution_analyzer.application.use_cases.generate_portfolio_recap import (
     generate_portfolio_recap,
@@ -372,6 +374,11 @@ def _render_index_html() -> str:
         '<span class="tag">Standup</span><div><strong>Daily Recap (Today)</strong></div>'
         '<div class="muted">Same-day standup recap with yesterday delta and ready-to-paste '
         "<code>outcomes.yml</code> template.</div></a>\n"
+        '<a class="card" href="claim-audit-demo.html">'
+        '<span class="tag">Claim Auditor</span>'
+        '<div><strong>Resume &amp; Draft Hallucination Audit</strong></div>'
+        '<div class="muted">Live traffic-light audit catching unverified metrics, LED '
+        "overclaims, bare IDs, and fake <code>EV-999</code> citations.</div></a>\n"
         '<a class="card" href="anti-hallucination-comparison.html">'
         '<span class="tag">Why GCA?</span><div><strong>GCA vs. Raw LLM over git log</strong>'
         '</div><div class="muted">Side-by-side comparison of 4 common LLM hallucination modes '
@@ -445,6 +452,20 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
             auto_sync=False,
             reference_now=anchor,
         )
+        sample_draft = (
+            "# Sample Draft Resume for Claim Audit\n\n"
+            "- Implemented payment idempotency lock preventing duplicate charges "
+            "[checkout-api:EV-001] [OUT-001]\n"
+            "- Reduced settlement query P95 latency by 45% across peak load "
+            "[ledger-worker:EV-001]\n"
+            "- Led end-to-end payment platform architecture redesign [checkout-api:EV-001]\n"
+            "- Built distributed zero-trust service mesh [checkout-api:EV-999]\n"
+            "- Refactored frontend checkout widget [EV-001]\n"
+        )
+        audit_res = audit_claims(
+            portfolio_dir,
+            markdown_text=sample_draft,
+        )
 
         verification = verify_portfolio(portfolio_dir, run_id=resume_res["runId"])
         if not verification["ok"]:
@@ -453,6 +474,8 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
         files: dict[str, str] = {
             "index.html": _render_index_html(),
             "anti-hallucination-comparison.html": _render_anti_hallucination_html(),
+            "claim-audit-demo.html": render_html_report(audit_res["report"], language=language),
+            "claim-audit-demo.md": render_audit_markdown(audit_res["report"], language=language),
             "portfolio-summary.html": render_html_report(
                 summary_res["report"], language=language
             ),

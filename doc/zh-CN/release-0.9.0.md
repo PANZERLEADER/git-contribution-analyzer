@@ -19,14 +19,21 @@
   - 在仓库根目录提供标准 GitHub Composite Action（`action.yml`，SHA-pinned `actions/setup-python`），
     一次运行即可生成 `spotlight.{md,html,svg,json}`、写入 `$GITHUB_STEP_SUMMARY`，并支持在
     Release 触发时自动附挂 HTML/SVG 资产（`attach-to-release: "true"`）。
-- **防幻觉实证基准脚本、在线 Demo 展厅升级与社区分发资产**：
-  - 新增离线可复现的防幻觉基准脚本 `scripts/benchmark_anti_hallucination.py`，实测 5 类典型
-    `git log` 大模型幻觉 5/5（100%）确定性拦截。
-  - 升级 `scripts/build_public_demo.py`，在 GitHub Pages 在线 Demo 展厅新增反水分 Wrapped
-    （Public & Strict SVG/HTML）与开源 Release Spotlight 展厅页。
-  - 重塑双语 README 首屏叙事并新增 `doc/assets/claim-audit-demo.svg` 简历/周报打假对比图，
-    更新 `doc/guides/mcp-registry-listing.md`，新增 `doc/guides/launch-articles-0.9.0.md` 与
-    Homebrew Formula 模板 `packaging/homebrew/git-contribution-analyzer.rb`。
+- **简历与周报逐条防幻觉审计官（`gca audit` & MCP `gca_audit_claims`）**：
+  - 新增兼容单仓与多仓 Portfolio 的确定性逐条审计引擎（`schemas/audit/v1.json`，`claim-audit-rules-v1`），
+    可对现有简历、Brag Document 或周报草稿执行红绿灯拦截，精准揪出未合入（`AUTHORED_ONLY`）/
+    已回滚（`REVERTED`）证据引用、无 `outcomes.yml` 佐证的量化百分比、纯 Git 越级 `LED` 声明及
+    缺失/伪造/裸 `EV-xxx` 引用；支持离线交互式 HTML（`--open`）、Markdown、JSON 与 `--strict` 退出码卡口。
+  - 纯标准库只读 MCP 2.0 Server 升级至 **8 个工具**（新增 `gca_audit_claims`），并升级
+    `audit-resume-claims` 内置 Prompt 引导自动执行全维度防幻觉审计。
+- **跨平台 AI Agent 原生插件分发包、防幻觉基准与首屏心智聚焦**：
+  - 新增面向主流生态的开箱即用分发包：`packaging/mcp/server.json`（Official MCP Registry 清单）、
+    `integrations/claude-plugin/`（Claude Code 原生插件与 Skill）、`integrations/cursor/`（Cursor
+    防幻觉规则与 MCP 模板）、`integrations/agent-skill/SKILL.md`（通用 Agent Skill）及
+    `packaging/homebrew/git-contribution-analyzer.rb`（Homebrew Formula 模板）。
+  - 新增离线可复现的防幻觉基准脚本 `scripts/benchmark_anti_hallucination.py`（5/5 = 100% 确定性拦截），
+    升级 `scripts/build_public_demo.py` 在线展厅新增 Wrapped、Release Spotlight 与交互式
+    `claim-audit-demo.html`；重塑双语 README 首屏（嵌入 `doc/assets/claim-audit-demo.svg` 并将进阶参考折叠收纳）。
 
 ## 兼容性与升级
 

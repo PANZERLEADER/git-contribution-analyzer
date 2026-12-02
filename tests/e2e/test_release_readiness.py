@@ -47,6 +47,11 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/zh-CN/release-0.9.0.md",
         "action.yml",
         "scripts/benchmark_anti_hallucination.py",
+        "packaging/mcp/server.json",
+        "packaging/homebrew/git-contribution-analyzer.rb",
+        "integrations/agent-skill/SKILL.md",
+        "integrations/claude-plugin/.claude-plugin/plugin.json",
+        "integrations/cursor/.cursor/rules/gca-anti-hallucination.mdc",
         "THIRD_PARTY_NOTICES.md",
     )
 

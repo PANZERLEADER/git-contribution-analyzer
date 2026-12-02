@@ -28,9 +28,11 @@ developer memory loop and MCP 2.0 stack:
 - **Turnkey Open-Source Release Spotlight (`gca spotlight` + `action.yml`)**: Drop-in GitHub
   Composite Action that auto-detects the latest two release tags, summarizes evidence-backed
   milestones (`EV-xxx`), and acknowledges contributors **alphabetically with zero rankings**.
-- **Pure-Stdlib Read-Only MCP 2.0 & Brag Ledger (`gca serve --mcp`, `gca outcome`, `gca brag`)**:
-  7 workspace-sandboxed tools, 4 built-in prompts (`standup-recap`, `weekly-report`, `brag-doc`,
-  `audit-resume-claims`), 2 resources, and a signed `outcomes.yml` ledger — zero extra runtime
+- **Pure-Stdlib Read-Only MCP 2.0 & Claim Auditor (`gca audit`, `gca serve --mcp`, `gca outcome`, `gca brag`)**:
+  Audit existing resume/weekly drafts line-by-line (`gca audit --file resume.md --open`), expose
+  **8 workspace-sandboxed tools** (including `gca_audit_claims`), 4 built-in prompts, 2 sanitized
+  resources, and ready-to-install plugins for Claude Code (`integrations/claude-plugin/`), Cursor
+  (`integrations/cursor/`), and Agent Skills (`integrations/agent-skill/`) — zero extra runtime
   dependencies, zero source diffs or emails leaked.
 
 ![GCA Anti-Hallucination Claim Audit Demo](doc/assets/claim-audit-demo.svg)
@@ -75,6 +77,9 @@ gca brag --year 2026 --open
 gca wrapped --year 2026 --format svg --output wrapped.svg
 gca wrapped --year 2026 --privacy strict --format svg --output wrapped-private.svg
 
+# Audit an existing resume or weekly update draft line-by-line (catches unmerged/reverted/LED/unbacked metrics)
+gca audit . --file resume.md --open
+
 # Generate an unranked Open-Source Release Spotlight across your latest two tags
 gca spotlight . --open
 
@@ -85,6 +90,15 @@ gca install-agent --target antigravity --workspace . --apply
 # Build the sanitized offline HTML & Markdown Live Demo Gallery locally
 python scripts/build_public_demo.py --output dist/public-demo
 ```
+
+## AI Coding Agent Plugins & MCP 2.0 Distribution
+
+- **One-line MCP 2.0 install**: `gca install-agent --target <antigravity|claude|codex|cursor> --workspace . --apply`
+- **Claude Code Plugin**: [`integrations/claude-plugin/`](integrations/claude-plugin/.claude-plugin/plugin.json) (includes `.mcp.json` + `gca-memory` skill)
+- **Cursor Rule & MCP Template**: [`integrations/cursor/`](integrations/cursor/.cursor/rules/gca-anti-hallucination.mdc)
+- **Cross-Platform Agent Skill**: [`integrations/agent-skill/SKILL.md`](integrations/agent-skill/SKILL.md)
+- **Official MCP Registry Manifest**: [`packaging/mcp/server.json`](packaging/mcp/server.json) & [MCP Registry Guide](doc/guides/mcp-registry-listing.md)
+- **Homebrew Formula Template**: [`packaging/homebrew/git-contribution-analyzer.rb`](packaging/homebrew/git-contribution-analyzer.rb)
 
 ## Development
 
@@ -103,6 +117,9 @@ Install and run the optional desktop application:
 
 For repository-local symbol search, impact analysis, and architecture visualization, see the
 [CodeGraph and Understand-Anything guide](doc/guides/code-intelligence.md).
+
+<details>
+<summary><strong>Advanced CLI Reference (Indexing, Portfolio, Structural Observations, Team Assessment &amp; Providers)</strong></summary>
 
 ## Current CLI
 
@@ -386,6 +403,8 @@ Percentages, revenue, user growth, online performance, and similar result number
 unless the claim cites a verified outcome. Resume reports omit email addresses, other people,
 team rankings, and internal difficulty comparisons. The legacy `semantic.resumeBullets` field
 remains readable during 1.x but is deprecated; new integrations should use `gca resume`.
+
+</details>
 
 ## Quality Checks
 

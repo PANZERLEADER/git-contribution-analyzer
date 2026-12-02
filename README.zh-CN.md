@@ -16,7 +16,7 @@ GCA **0.9.0** 在“日常复盘 -> 年度 Brag 成果簿 -> 只读 MCP 2.0 底�
 - **10 秒零摩擦首跑（`gca recap --open`）**：在任意 Git 仓库内零配置执行 —— 自动读本地 `git config user.email`、自动增量索引 `.gca/`，严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY`，一键打开零外链交互式 HTML。
 - **反水分工程画像卡片（`gca wrapped` & `gca portfolio wrapped`）**：一键生成 `1200×630` 零外链 SVG 卡片（`dark`/`light` 双主题）、交互式 HTML 与 Markdown，展示真实月度交付节奏与高复杂度攻关（显式剔除未合入/回滚水分）；提供 `--privacy strict` 严格匿名模式，闭源/大厂内网工程师也能零顾虑公开分享。
 - **开箱即用开源发版聚焦（`gca spotlight` + 根目录 `action.yml`）**：5 行配置接入官方 Composite GitHub Action，自动对比最近两个 Release Tag，生成带 `EV-xxx` 溯源的里程碑摘要、SVG 卡片与离线 HTML，并**按字母序致谢贡献者（绝不排名）**。
-- **纯标准库只读 MCP 2.0 & 个人成果簿（`gca serve --mcp`、`gca outcome`、`gca brag`）**：7 个带路径白名单沙箱的只读工具（全面兼容单仓与多仓 Portfolio）、4 个内置 Prompts、2 个脱敏 Resources 与签名 `outcomes.yml` 成果簿 —— 零新增第三方依赖，不泄露源码 diff 与邮箱。
+- **纯标准库只读 MCP 2.0 & 简历真伪审计官（`gca audit`、`gca serve --mcp`、`gca outcome`、`gca brag`）**：逐条审计现有简历/周报草稿（`gca audit --file resume.md --open`），暴露 **8 个受白名单沙箱保护的只读工具**（新增 `gca_audit_claims`）、4 个内置 Prompts、2 个脱敏 Resources，并提供 Claude Code（`integrations/claude-plugin/`）、Cursor（`integrations/cursor/`）与通用 Agent Skill（`integrations/agent-skill/`）开箱即用插件包 —— 零新增第三方依赖，不泄露源码 diff 与邮箱。
 
 ![GCA 防幻觉简历与周报审计实况对比](doc/assets/claim-audit-demo.svg)
 
@@ -60,6 +60,9 @@ gca brag --year 2026 --open
 gca wrapped --year 2026 --format svg --output wrapped.svg
 gca wrapped --year 2026 --privacy strict --format svg --output wrapped-private.svg
 
+# 逐条审计现有简历或周报草稿（揪出未合入/已回滚、无佐证数字、越级 LED 与伪造 EV-xxx）
+gca audit . --file resume.md --open
+
 # 一键生成开源发版工程聚焦与字母序贡献致谢（零排名，亦可直接通过 action.yml 集成 CI）
 gca spotlight . --open
 
@@ -70,6 +73,15 @@ gca install-agent --target antigravity --workspace . --apply
 # 本地一键生成全套脱敏交互式 HTML 与 Markdown Demo 展厅
 python scripts/build_public_demo.py --output dist/public-demo --language zh-CN
 ```
+
+## AI Coding Agent 原生插件与生态分发
+
+- **一键写入 MCP 2.0 配置**：`gca install-agent --target <antigravity|claude|codex|cursor> --workspace . --apply`
+- **Claude Code 原生插件包**：[`integrations/claude-plugin/`](integrations/claude-plugin/.claude-plugin/plugin.json)（内置 `.mcp.json` + `gca-memory` Skill）
+- **Cursor 防幻觉规则与 MCP 模板**：[`integrations/cursor/`](integrations/cursor/.cursor/rules/gca-anti-hallucination.mdc)
+- **跨平台 Agent Skill**：[`integrations/agent-skill/SKILL.md`](integrations/agent-skill/SKILL.md)
+- **Official MCP Registry 清单**：[`packaging/mcp/server.json`](packaging/mcp/server.json) 与 [MCP 注册表元数据](doc/guides/mcp-registry-listing.md)
+- **Homebrew Formula 模板**：[`packaging/homebrew/git-contribution-analyzer.rb`](packaging/homebrew/git-contribution-analyzer.rb)
 
 GCA 不根据提交数或代码行数推断员工价值、工时、绩效等级、薪酬或晋升建议。用户可显式启用
 基于公开规则的多维排名，并通过权重配置生成 cohort 内可审计总分。
@@ -97,6 +109,9 @@ python -m venv .venv
 也可以从 [GitHub Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 安装 wheel，或下载 Windows、Linux、macOS standalone 制品。详细步骤见
 [中文安装指南](doc/zh-CN/installation.md)。
+
+<details>
+<summary><strong>展开查看进阶能力与完整 CLI 参考（索引、多仓 Portfolio、历史结构观察、团队评估与 LLM Provider）</strong></summary>
 
 ## 常用 CLI
 
@@ -327,6 +342,8 @@ delivery 的 dense ranking；只有提供 `--ranking-config` YAML 时才生成 c
 仅有 Git 证据时不能得到 `LED`。百分比、收入、用户增长、线上性能等结果数字必须引用经过人工
 确认的 verified outcome YAML；否则会被拒绝。简历报告不会包含邮箱、其他人员、团队排名或内部
 难度比较。
+
+</details>
 
 ## 质量检查
 

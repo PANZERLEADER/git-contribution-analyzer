@@ -138,6 +138,11 @@ gca portfolio wrapped <portfolio> --year 2026 --privacy public --format html --o
 gca spotlight . --format markdown
 gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --format svg --output spotlight.svg
 gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
+
+# 简历/周报防幻觉逐条审计（自动兼容单仓与多仓 Portfolio，--strict 模式在拦截项 > 0 时返回退出码 7）
+gca audit . --file resume.md --open
+gca audit . --file resume.md --strict --json
+gca audit . --text "- 延迟降低 45% [EV-001]"
 ```
 
 `wrapped` 仅将 `LANDED` / `RELEASED` 计为已交付并显式剥离 `AUTHORED_ONLY` 与 `REVERTED` 水分提交；
