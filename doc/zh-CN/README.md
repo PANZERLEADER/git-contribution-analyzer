@@ -2,7 +2,7 @@
 
 [返回中文 README](../../README.zh-CN.md) | [English documentation](../../README.md)
 
-本目录提供 GCA 0.8.1 核心用户文档的简体中文版本。英文文档仍是原始技术契约；中文文档与其
+本目录提供 GCA 0.9.0 核心用户文档的简体中文版本。英文文档仍是原始技术契约；中文文档与其
 保持相同的 CLI、配置键、状态枚举、Schema 和安全边界。
 
 ## 快速入口
@@ -12,10 +12,12 @@
 - [cli-reference.md](cli-reference.md)：命令、参数、Provider 和退出码。
 - [installation.md](installation.md)：开发安装、wheel、pipx、standalone、升级和卸载。
 - [mcp-guide.md](mcp-guide.md)：只读 MCP `stdio` Server 与 `gca install-agent` 接入指南。
+- [github-actions-spotlight.md](github-actions-spotlight.md)：开箱即用开源发版 Spotlight GitHub Action 与 `gca spotlight` 指南。
 - [methodology.md](methodology.md)：完成状态、工作规模、难度和简历 claim 规则。
 - [privacy.md](privacy.md)：本地数据、LLM 上下文、报告分享和保留策略。
 - [provider-guide.md](provider-guide.md)：HTTP、Ollama、Codex CLI、Claude CLI 配置。
 - [golden-dataset.md](golden-dataset.md)：确定性规则和双轨 E2E 的黄金仓库契约。
+- [release-0.9.0.md](release-0.9.0.md)：0.9.0 反水分工程画像（`gca wrapped`）、开源发版聚焦与官方 GitHub Action（`gca spotlight` + `action.yml`）及防幻觉实证基准。
 - [release-0.8.1.md](release-0.8.1.md)：0.8.1 零摩擦首跑与公开发布抛光（系统语言自动探测、`uvx` MCP 接入修复、macOS arm64 产物修正与跨平台 Quick Start）。
 - [release-0.8.0.md](release-0.8.0.md)：0.8.0 零摩擦首跑、MCP 2.0、Brag Document 成果簿、GUI 拉齐与 GitHub Pages 在线 Demo。
 - [release-0.7.0.md](release-0.7.0.md)：0.7.0 高频周期复盘、单文件交互式 HTML 报告、只读 MCP Server 与 PyPI OIDC 分发。

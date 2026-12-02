@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-02
+
+- Add shareable, anti-vanity Engineering Wrapped reports (`gca wrapped` and
+  `gca portfolio wrapped`) backed by `schemas/wrapped/v1.json` (`wrapped-rules-v1`), separating
+  `LANDED`/`RELEASED` from excluded `AUTHORED_ONLY` and `REVERTED` commits, supporting
+  `--privacy public|strict` (strict mode anonymizes repo names and hides titles, raw evidence IDs,
+  and outcome text for private repositories), and rendering zero-CDN `1200x630` SVG cards
+  (`--theme dark|light`), interactive HTML, and Markdown.
+- Add transparent, unranked Open-Source Release Engineering Spotlight (`gca spotlight`) backed by
+  `schemas/spotlight/v1.json` (`spotlight-rules-v1`) with automatic latest-two-tag detection
+  (`--since-tag`/`--until-tag` or date bounds), evidence-backed milestones, and alphabetical
+  contributor acknowledgments (zero rankings, scores, or emails).
+- Ship a turnkey root GitHub Composite Action (`action.yml`) with SHA-pinned `actions/setup-python`
+  that generates `spotlight.{md,html,svg,json}`, writes `$GITHUB_STEP_SUMMARY`, and optionally
+  attaches offline HTML/SVG artifacts to GitHub Releases.
+- Upgrade `scripts/build_public_demo.py` to publish Wrapped (Public & Strict SVG/HTML) and
+  Release Spotlight pages to the GitHub Pages Live Demo Gallery with privacy verification.
+- Refocus bilingual READMEs around verifiable Git memory and anti-hallucination guardrails, add
+  `doc/assets/claim-audit-demo.svg`, add the reproducible offline benchmark
+  `scripts/benchmark_anti_hallucination.py` (5/5 traps deterministically blocked), refresh MCP
+  Registry metadata, and add a Homebrew Formula template (`packaging/homebrew/`).
+
 ## 0.8.1 - 2026-12-02
 
 - Add the `git-contribution-analyzer` console script alias in `pyproject.toml` alongside `gca`,

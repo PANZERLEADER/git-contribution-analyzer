@@ -5,53 +5,54 @@
 [![CI](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/PANZERLEADER/git-contribution-analyzer/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-[简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
+[简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Release Spotlight Action](doc/guides/github-actions-spotlight.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 0.8.1 Overview](doc/assets/gca-overview-card.svg)
+![GCA 0.9.0 Overview](doc/assets/gca-overview-card.svg)
 
-GCA is a local, evidence-backed Git contribution analysis tool with a zero-friction `gca` CLI, a
-zero-extra-dependency read-only **MCP 2.0 Server** (tools, prompts & resources), a local **Brag
-Document & Verified Outcomes ledger**, self-contained interactive **HTML reports**, and an optional
-cross-platform `gca-gui` desktop application. It separates deterministic repository facts from
-rule-based and LLM-assisted interpretation.
+**Developer-owned, local-first Git memory engine and read-only anti-hallucination MCP server** —
+never a manager surveillance dashboard or commit/LOC leaderboard. GCA separates verifiable Git
+repository facts (`LANDED` / `RELEASED` vs `AUTHORED_ONLY` / `REVERTED`) from optional LLM phrasing
+so your weekly updates, shareable Engineering Wrapped cards, Brag Documents, resumes, and
+open-source release notes stay 100% evidence-backed.
 
-The **0.8.1** release completes the daily-to-annual developer memory loop and AI agent ecosystem:
+The **0.9.0** release adds **shareable anti-vanity public artifacts** on top of the zero-friction
+developer memory loop and MCP 2.0 stack:
 
-- **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run directly inside any Git repo with
-  zero setup — GCA auto-detects local `git config user.email`, auto-initializes or incrementally
-  syncs `.gca/`, defaults to a 7-day window (`today`, `yesterday`, `7d`, `14d`, `30d`, `week`,
-  `month`, `quarter`), separates `LANDED+RELEASED` from `AUTHORED_ONLY`, and opens an offline
-  interactive HTML report in your browser.
-- **Brag Document & Verified Outcomes Ledger (`gca outcome` & `gca brag`)**: Record verified
-  business/performance metrics linked to real `EV-xxx` / `<repoKey>:EV-xxx` evidence IDs (with
-  offline existence verification), auto-load them during `gca resume`, and export quarterly or
-  annual Brag Documents (`--year 2026`, `--quarter 2026-Q3`, `--format html --open`).
-- **Read-Only Stdlib MCP 2.0 Server (`gca serve --mcp` + `gca install-agent`)**: Expose 7
-  privacy-safe tools (now supporting **both single repositories and multi-repo portfolios** with
-  auto-inferred local identity), **4 built-in MCP Prompts** (`standup-recap`, `weekly-report`,
-  `brag-doc`, `audit-resume-claims`), and **2 read-only MCP Resources** to Antigravity, Claude
-  Code, OpenAI Codex, and Cursor with zero extra third-party runtime dependencies.
-- **Self-Contained Interactive HTML & Aligned Desktop GUI (`--format html` & `gca-gui`)**: Zero-CDN
-  single-file HTML exports with light/dark theme toggle, SVG charts, search/group filters,
-  clickable evidence drawer, and PDF print styles — now fully aligned inside the `gca-gui` desktop
-  workbench (Recap & Brag page, Outcomes ledger, and HTML export).
+- **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run in any Git repo with zero setup —
+  auto-detects local `git config user.email`, auto-indexes `.gca/`, separates `LANDED+RELEASED`
+  from `AUTHORED_ONLY`, and opens a zero-CDN interactive HTML report.
+- **Anti-Vanity Engineering Wrapped (`gca wrapped` & `gca portfolio wrapped`)**: Generate shareable
+  `1200×630` SVG cards (`--theme dark|light`), offline interactive HTML, and Markdown showing
+  monthly delivery rhythm and engineering difficulty while explicitly excluding unmerged & reverted
+  noise — with `--privacy strict` anonymization so private-repo engineers can share safely.
+- **Turnkey Open-Source Release Spotlight (`gca spotlight` + `action.yml`)**: Drop-in GitHub
+  Composite Action that auto-detects the latest two release tags, summarizes evidence-backed
+  milestones (`EV-xxx`), and acknowledges contributors **alphabetically with zero rankings**.
+- **Pure-Stdlib Read-Only MCP 2.0 & Brag Ledger (`gca serve --mcp`, `gca outcome`, `gca brag`)**:
+  7 workspace-sandboxed tools, 4 built-in prompts (`standup-recap`, `weekly-report`, `brag-doc`,
+  `audit-resume-claims`), 2 resources, and a signed `outcomes.yml` ledger — zero extra runtime
+  dependencies, zero source diffs or emails leaked.
+
+![GCA Anti-Hallucination Claim Audit Demo](doc/assets/claim-audit-demo.svg)
 
 [Live Demo Gallery](https://panzerleader.github.io/git-contribution-analyzer/) |
 [MCP 2.0 Guide](doc/guides/mcp-guide.md) |
 [Open-Source Spotlight Action](doc/guides/github-actions-spotlight.md) |
+[Anti-Hallucination Benchmark](scripts/benchmark_anti_hallucination.py) |
 [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md) |
 [Code of Conduct](CODE_OF_CONDUCT.md)
 
-![GCA Anti-Hallucination Pipeline](doc/assets/anti-hallucination-flow.svg)
+## Why GCA vs. Asking an LLM Directly Over `git log`?
 
-## Why GCA vs. Raw LLM Prompts?
-
-| Capability | Raw LLM over `git log` | GCA (`0.8.1`) |
+| Capability | Raw LLM over `git log` | GCA (`0.9.0`) |
 |---|---|---|
 | Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
+| Reverted commits & merge noise | Counted as shipped work | `REVERTED` isolated into rework; patch-ID deduplication |
 | Multi-email & multi-repo merging | Manual / double-counted | Deterministic identity normalization & `<repoKey>:EV-xxx` |
-| Fabricated metrics / claims | Frequent hallucinations | Claim-strength ceilings + signed `outcomes.yml` + `gca_verify_citations` |
-| Privacy & offline sharing | Sends raw diffs to cloud | Local-first SQLite, zero-CDN HTML, no source diffs or emails |
+| Fabricated metrics / claims | Frequent hallucinations | Claim ceilings (pure Git never unlocks `LED`) + signed `outcomes.yml` |
+| Privacy & public sharing | Sends raw diffs to cloud | Local-first SQLite, zero-CDN HTML/SVG, `--privacy strict` anonymization |
+
+![GCA Anti-Hallucination Pipeline](doc/assets/anti-hallucination-flow.svg)
 
 ## 10-Second Quick Start
 
@@ -69,6 +70,13 @@ gca recap --window 7d --open
 # Record a verified metric linked to Git evidence and export an annual Brag Document
 gca outcome add --text "Cut checkout P95 latency from 420ms to 180ms" --source "benchmark-2026.md" --verified-by "tech-lead" --evidence EV-001
 gca brag --year 2026 --open
+
+# Export a shareable, anti-vanity Engineering Wrapped card (public or strict private-repo mode)
+gca wrapped --year 2026 --format svg --output wrapped.svg
+gca wrapped --year 2026 --privacy strict --format svg --output wrapped-private.svg
+
+# Generate an unranked Open-Source Release Spotlight across your latest two tags
+gca spotlight . --open
 
 # Preview or install read-only MCP 2.0 config for Antigravity / Codex / Claude / Cursor
 gca install-agent --target antigravity --workspace .
@@ -404,6 +412,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
 - [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
 - [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [0.9.0 release](doc/releases/0.9.0.md)
 - [0.8.1 release](doc/releases/0.8.1.md)
 - [0.8.0 release](doc/releases/0.8.0.md)
 - [0.7.0 release](doc/releases/0.7.0.md)

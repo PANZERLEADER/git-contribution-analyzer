@@ -29,7 +29,9 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/releases/0.7.0.md",
         "doc/releases/0.8.0.md",
         "doc/releases/0.8.1.md",
+        "doc/releases/0.9.0.md",
         "doc/guides/github-actions-spotlight.md",
+        "doc/guides/launch-articles-0.9.0.md",
         "doc/guides/mcp-registry-listing.md",
         "doc/zh-CN/github-actions-spotlight.md",
         "doc/zh-CN/mcp-guide.md",
@@ -42,6 +44,9 @@ def test_should_ship_required_release_documentation() -> None:
         "doc/zh-CN/release-0.7.0.md",
         "doc/zh-CN/release-0.8.0.md",
         "doc/zh-CN/release-0.8.1.md",
+        "doc/zh-CN/release-0.9.0.md",
+        "action.yml",
+        "scripts/benchmark_anti_hallucination.py",
         "THIRD_PARTY_NOTICES.md",
     )
 
@@ -123,7 +128,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
         [
             "python",
             str(ROOT / "scripts" / "build_release_notes.py"),
-            "0.8.1",
+            "0.9.0",
             str(output),
         ],
         cwd=ROOT,
@@ -139,7 +144,7 @@ def test_should_build_utf8_release_notes_with_tag_pinned_language_links(
     assert "????" not in content
     assert (
         "https://github.com/PANZERLEADER/git-contribution-analyzer/blob/"
-        "v0.8.1/doc/zh-CN/release-0.8.1.md"
+        "v0.9.0/doc/zh-CN/release-0.9.0.md"
     ) in content
 
 
@@ -157,6 +162,7 @@ def test_release_language_links_should_be_absolute_and_tag_pinned() -> None:
         "0.7.0",
         "0.8.0",
         "0.8.1",
+        "0.9.0",
     )
     base = "https://github.com/PANZERLEADER/git-contribution-analyzer/blob"
 
@@ -198,6 +204,7 @@ def test_should_record_current_release_in_changelog() -> None:
     assert "## 0.7.0 - 2026-12-01" in changelog
     assert "## 0.8.0 - 2026-12-02" in changelog
     assert "## 0.8.1 - 2026-12-02" in changelog
+    assert "## 0.9.0 - 2026-12-02" in changelog
     pages_workflow = ROOT / ".github/workflows/pages.yml"
     assert pages_workflow.is_file()
     pages_text = pages_workflow.read_text(encoding="utf-8")
