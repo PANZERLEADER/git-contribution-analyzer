@@ -82,5 +82,13 @@ Occurrence 是可从本地 Git 重建的观察数据，低于展示阈值时也�
   严守防幻觉与隐私边界，不含原始邮箱与团队排名。
 - **成果簿账本（`.gca/outcomes.yml` 与 `.gca-portfolio/outcomes.yml`）**：向后兼容扩展既有
   verified outcomes YAML 结构，新增可选字段 `evidenceIds`（绑定 `EV-xxx` 或 `<repoKey>:EV-xxx`）与
-  `tags`；通过 `gca outcome add|list|remove` 在工作区文件锁保护下原子写入，并由 `gca brag` 与
-  `gca resume` 自动发现加载。
+  `tags`；通过 `gca outcome add|list|remove` 在工作区文件锁保护下原子写入，并由 `gca brag`、
+  `gca wrapped` 与 `gca resume` 自动发现加载。
+- **反水分工程画像（`schemas/wrapped/v1.json`）**：覆盖单仓（`WRAPPED`）与多仓
+  （`PORTFOLIO_WRAPPED`）年度/季度公开分享卡片的版本化 JSON 契约（`ruleVersion: "wrapped-rules-v1"`）。
+  在纯领域层强制执行 `public` / `strict` 隐私脱敏模式，显式剥离 `AUTHORED_ONLY` 与
+  `REVERTED` 水分提交，并支持零外链 `1200×630` SVG 卡片、离线交互式 HTML 与 Markdown 导出。
+- **开源发版工程聚焦（`schemas/spotlight/v1.json`）**：面向开源发版的版本化 JSON 契约
+  （`RELEASE_SPOTLIGHT`，`ruleVersion: "spotlight-rules-v1"`）。支持显式或自动解析
+  Release Tag 区间，聚合带 `EV-xxx` 溯源的核心交付亮点与模块演进，并按字母序输出贡献者致谢，
+  绝不包含个人排名、评分或原始邮箱。

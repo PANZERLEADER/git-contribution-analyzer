@@ -92,4 +92,14 @@ database backup. Migration and repository lifecycle paths are covered by integra
 - **Outcomes Ledger (`.gca/outcomes.yml` & `.gca-portfolio/outcomes.yml`)**: Backward-compatible
   extension of verified outcomes YAML adding optional `evidenceIds` (`EV-xxx` or
   `<repoKey>:EV-xxx`) and `tags` fields, written atomically under workspace file locks via
-  `gca outcome add|list|remove` and auto-discovered by `gca brag` and `gca resume`.
+  `gca outcome add|list|remove` and auto-discovered by `gca brag`, `gca wrapped`, and `gca resume`.
+- **Engineering Wrapped (`schemas/wrapped/v1.json`)**: Versioned JSON contract for shareable
+  single-repository (`WRAPPED`) and cross-repository (`PORTFOLIO_WRAPPED`) annual/quarterly
+  engineering cards (`ruleVersion: "wrapped-rules-v1"`). Enforces `public` and `strict` privacy
+  redaction modes inside the domain layer, separates `LANDED`/`RELEASED` from `AUTHORED_ONLY` and
+  `REVERTED`, and renders to zero-CDN `1200x630` SVG cards, interactive HTML, and Markdown.
+- **Release Engineering Spotlight (`schemas/spotlight/v1.json`)**: Versioned JSON contract for
+  open-source release summaries (`RELEASE_SPOTLIGHT`, `ruleVersion: "spotlight-rules-v1"`).
+  Resolves release tag ranges (`--since-tag`/`--until-tag` or latest two tags), aggregates
+  evidence-backed highlights and area breakdown, and sorts contributor acknowledgments
+  alphabetically without individual scores, emails, or leaderboards.

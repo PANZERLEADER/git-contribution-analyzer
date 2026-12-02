@@ -131,6 +131,31 @@ per-person deltas. It warns when rule versions, time bases, or cohorts differ.
 
 `report` replays persisted results and selects a renderer from the run type.
 
+## Shareable Wrapped & Release Spotlight
+
+```powershell
+# Anti-vanity personal Engineering Wrapped (SVG card, interactive HTML, or Markdown)
+gca wrapped . --year 2026 --format svg --theme dark --output wrapped.svg
+gca wrapped . --year 2026 --privacy strict --format svg --output wrapped-private.svg
+gca wrapped . --quarter 2026-Q3 --open
+gca portfolio wrapped <portfolio> --year 2026 --privacy public --format html --open
+
+# Open-source Release Engineering Spotlight (auto-detects latest two tags, unranked)
+gca spotlight . --format markdown
+gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --format svg --output spotlight.svg
+gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
+```
+
+`wrapped` excludes unmerged (`AUTHORED_ONLY`) and reverted commits from delivered counts, supports
+`--privacy public|strict` (strict mode anonymizes repository names and omits milestone titles, raw
+evidence IDs, and outcome text for safe sharing from private repositories), and renders `1200x630`
+SVG cards (`--theme dark|light`), offline interactive HTML, Markdown, or versioned JSON
+(`schemas/wrapped/v1.json`).
+
+`spotlight` summarizes repository-wide delivered milestones across release tags or date ranges and
+acknowledges contributors alphabetically without scores, emails, or leaderboards
+(`schemas/spotlight/v1.json`).
+
 ## Providers
 
 ```powershell

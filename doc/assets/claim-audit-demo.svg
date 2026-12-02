@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="GCA Anti-Hallucination Claim Audit Demo: Raw LLM over git log vs GCA Deterministic MCP">
+  <defs>
+    <linearGradient id="auditBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090f1d"/>
+      <stop offset="100%" stop-color="#111c33"/>
+    </linearGradient>
+  </defs>
+  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+    <rect width="960" height="400" rx="16" fill="url(#auditBg)"/>
+    <rect x="1" y="1" width="958" height="398" rx="15" fill="none" stroke="#263554" stroke-width="1.5"/>
+
+    <!-- Header -->
+    <text x="28" y="38" fill="#f8fafc" font-size="19" font-weight="800">Stop LLMs from Hallucinating Your Resume &amp; Weekly Updates</text>
+    <text x="28" y="60" fill="#94a3b8" font-size="12.5">Side-by-side audit of a typical AI draft over raw git log vs. GCA 0.9.0 deterministic guardrails (run scripts/benchmark_anti_hallucination.py)</text>
+
+    <!-- Left Panel: Raw LLM -->
+    <rect x="24" y="78" width="444" height="296" rx="12" fill="#131b2e" stroke="#7f1d1d" stroke-width="1.2"/>
+    <rect x="24" y="78" width="444" height="34" rx="12" fill="#2a1215"/>
+    <circle cx="44" cy="95" r="5" fill="#ef4444"/>
+    <text x="58" y="100" fill="#fca5a5" font-size="12.5" font-weight="700">Raw LLM Prompt Over git log (4 Hidden Hallucinations)</text>
+
+    <rect x="38" y="124" width="416" height="52" rx="8" fill="#1b2338"/>
+    <text x="50" y="144" fill="#fca5a5" font-size="11.5" font-weight="700">CLAIM #1 · Unmerged branch treated as shipped</text>
+    <text x="50" y="164" fill="#cbd5e1" font-size="12">"Shipped circuit breaker fallback to production checkout."</text>
+
+    <rect x="38" y="186" width="416" height="52" rx="8" fill="#1b2338"/>
+    <text x="50" y="206" fill="#fca5a5" font-size="11.5" font-weight="700">CLAIM #2 · Reverted change counted as delivered impact</text>
+    <text x="50" y="226" fill="#cbd5e1" font-size="12">"Rolled out lock-free cache invalidation across gateway."</text>
+
+    <rect x="38" y="248" width="416" height="52" rx="8" fill="#1b2338"/>
+    <text x="50" y="268" fill="#fca5a5" font-size="11.5" font-weight="700">CLAIM #3 · Invented percentage from commit subject</text>
+    <text x="50" y="288" fill="#cbd5e1" font-size="12">"Reduced payment query P95 latency by 45% in Q2."</text>
+
+    <rect x="38" y="310" width="416" height="52" rx="8" fill="#1b2338"/>
+    <text x="50" y="330" fill="#fca5a5" font-size="11.5" font-weight="700">CLAIM #4 · Leadership inflation from routine fixes</text>
+    <text x="50" y="350" fill="#cbd5e1" font-size="12">"Led end-to-end checkout platform architecture redesign."</text>
+
+    <!-- Right Panel: GCA Guardrail -->
+    <rect x="492" y="78" width="444" height="296" rx="12" fill="#0f1b2d" stroke="#166534" stroke-width="1.2"/>
+    <rect x="492" y="78" width="444" height="34" rx="12" fill="#10291e"/>
+    <circle cx="512" cy="95" r="5" fill="#22c55e"/>
+    <text x="526" y="100" fill="#86efac" font-size="12.5" font-weight="700">GCA 0.9.0 Deterministic Evidence &amp; MCP Audit</text>
+
+    <rect x="506" y="124" width="416" height="52" rx="8" fill="#13263a"/>
+    <text x="518" y="144" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">BLOCKED · STATUS=AUTHORED_ONLY (not on main)</text>
+    <text x="518" y="164" fill="#e2e8f0" font-size="12">Isolated into pending follow-ups; excluded from shipped work.</text>
+
+    <rect x="506" y="186" width="416" height="52" rx="8" fill="#13263a"/>
+    <text x="518" y="206" fill="#f87171" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">BLOCKED · STATUS=REVERTED (bucket=REWORK)</text>
+    <text x="518" y="226" fill="#e2e8f0" font-size="12">Revert commit detected; stripped from resume &amp; wrapped.</text>
+
+    <rect x="506" y="248" width="416" height="52" rx="8" fill="#13263a"/>
+    <text x="518" y="268" fill="#f87171" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">BLOCKED · UNVERIFIED_METRIC (no OUT-xxx link)</text>
+    <text x="518" y="288" fill="#e2e8f0" font-size="12">Numbers require signed outcomes.yml bound to real EV-xxx.</text>
+
+    <rect x="506" y="310" width="416" height="52" rx="8" fill="#112b22" stroke="#22c55e" stroke-opacity="0.45"/>
+    <text x="518" y="330" fill="#4ade80" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700">CEILING · IMPLEMENTED · VERIFIED [checkout:EV-001]</text>
+    <text x="518" y="350" fill="#e2e8f0" font-size="12">Pure Git never unlocks LED; every bullet cites real EV-xxx.</text>
+
+    <!-- Footer -->
+    <text x="28" y="390" fill="#64748b" font-size="11">Zero source diffs exposed · Zero manager rankings · Pure-stdlib read-only MCP 2.0</text>
+    <text x="932" y="390" text-anchor="end" fill="#38bdf8" font-size="11" font-weight="600">uvx --from git-contribution-analyzer gca recap --open</text>
+  </g>
+</svg>

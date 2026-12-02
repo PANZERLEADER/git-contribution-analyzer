@@ -16,6 +16,12 @@ from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
     render_portfolio_summary_markdown,
 )
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
+from git_contribution_analyzer.adapters.reporting.spotlight_markdown import (
+    render_spotlight_markdown,
+)
+from git_contribution_analyzer.adapters.reporting.spotlight_svg import render_spotlight_svg
+from git_contribution_analyzer.adapters.reporting.wrapped_markdown import render_wrapped_markdown
+from git_contribution_analyzer.adapters.reporting.wrapped_svg import render_wrapped_svg
 from git_contribution_analyzer.adapters.workspace.portfolio_workspace import FilePortfolioStore
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
 from git_contribution_analyzer.application.use_cases.generate_brag import generate_portfolio_brag
@@ -24,6 +30,10 @@ from git_contribution_analyzer.application.use_cases.generate_portfolio_recap im
 )
 from git_contribution_analyzer.application.use_cases.generate_portfolio_resume import (
     generate_portfolio_resume,
+)
+from git_contribution_analyzer.application.use_cases.generate_spotlight import generate_spotlight
+from git_contribution_analyzer.application.use_cases.generate_wrapped import (
+    generate_portfolio_wrapped,
 )
 from git_contribution_analyzer.application.use_cases.manage_outcomes import add_outcome
 from git_contribution_analyzer.application.use_cases.sync_portfolio import sync_portfolio
@@ -203,7 +213,7 @@ def _verify_privacy(output_dir: Path) -> None:
     for path in sorted(output_dir.glob("*")):
         if not path.is_file():
             continue
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8").replace('xmlns="http://www.w3.org/2000/svg"', "")
         for pattern in _PRIVACY_PATTERNS:
             match = pattern.search(text)
             if match is not None:
@@ -330,9 +340,26 @@ def _render_index_html() -> str:
         '<div class="muted">Cross-repository totals, SVG group charts, search filter, '
         "and evidence drawer.</div></a>\n"
         '<a class="card" href="portfolio-brag-2026.html">'
-        '<span class="tag">New in 0.8.0</span><div><strong>Brag Document (2026)</strong></div>'
+        '<span class="tag">Brag Ledger</span><div><strong>Brag Document (2026)</strong></div>'
         '<div class="muted">Annual impact portfolio linking delivered Git clusters with '
         "signed <code>OUT-001</code> verified outcomes.</div></a>\n"
+        '<div class="card">'
+        '<span class="tag">Shareable Card</span>'
+        '<div><strong><a href="wrapped-public.html" style="color:inherit;text-decoration:none">'
+        "Engineering Wrapped (Public &amp; Strict)</a></strong></div>"
+        '<div class="muted">Anti-vanity annual card ('
+        '<a href="wrapped-public.html">Interactive HTML</a> · '
+        '<a href="wrapped-public.svg">Public SVG</a> · '
+        '<a href="wrapped-strict.svg">Strict Anonymized SVG</a>) with monthly rhythm and '
+        "difficulty profile.</div></div>\n"
+        '<div class="card">'
+        '<span class="tag">Open-Source Action</span>'
+        '<div><strong><a href="release-spotlight.html" style="color:inherit;text-decoration:none">'
+        "Release Engineering Spotlight</a></strong></div>"
+        '<div class="muted">Transparent release milestones &amp; alphabetical contributor '
+        'acknowledgments (<a href="release-spotlight.html">Interactive HTML</a> · '
+        '<a href="release-spotlight.svg">SVG Card</a> · zero rankings).'
+        "</div></div>\n"
         '<a class="card" href="portfolio-resume.html">'
         '<span class="tag">Anti-Hallucination</span><div><strong>Portfolio Resume Draft</strong>'
         '</div><div class="muted">Evidence-backed project bullets under strict '
@@ -399,6 +426,25 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
             year=2026,
             reference_now=anchor,
         )
+        wrapped_public = generate_portfolio_wrapped(
+            portfolio_dir,
+            person_selector="Alex Chen",
+            year=2026,
+            privacy_mode="public",
+            reference_now=anchor,
+        )
+        wrapped_strict = generate_portfolio_wrapped(
+            portfolio_dir,
+            person_selector="Alex Chen",
+            year=2026,
+            privacy_mode="strict",
+            reference_now=anchor,
+        )
+        spotlight_res = generate_spotlight(
+            Path(tmp) / "repos" / "checkout-api",
+            auto_sync=False,
+            reference_now=anchor,
+        )
 
         verification = verify_portfolio(portfolio_dir, run_id=resume_res["runId"])
         if not verification["ok"]:
@@ -415,6 +461,27 @@ def build_public_demo(output_dir: Path, *, language: str = "en-US") -> list[Path
             "portfolio-resume.md": render_portfolio_resume_markdown(resume_res["report"]),
             "portfolio-brag-2026.html": render_html_report(brag_res["report"], language=language),
             "portfolio-brag-2026.md": render_brag_markdown(brag_res["report"], language=language),
+            "wrapped-public.html": render_html_report(
+                wrapped_public["report"], language=language
+            ),
+            "wrapped-public.svg": render_wrapped_svg(
+                wrapped_public["report"], language=language, theme="dark"
+            ),
+            "wrapped-public.md": render_wrapped_markdown(
+                wrapped_public["report"], language=language
+            ),
+            "wrapped-strict.svg": render_wrapped_svg(
+                wrapped_strict["report"], language=language, theme="dark"
+            ),
+            "release-spotlight.html": render_html_report(
+                spotlight_res["report"], language=language
+            ),
+            "release-spotlight.svg": render_spotlight_svg(
+                spotlight_res["report"], language=language, theme="dark"
+            ),
+            "release-spotlight.md": render_spotlight_markdown(
+                spotlight_res["report"], language=language
+            ),
             "daily-recap.html": render_html_report(daily_res["report"], language=language),
             "daily-recap.md": render_recap_markdown(daily_res["report"], language=language),
             "weekly-recap.html": render_html_report(weekly_res["report"], language=language),

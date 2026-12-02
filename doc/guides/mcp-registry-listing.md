@@ -1,14 +1,14 @@
-# MCP Registry & Directory Listing Metadata (GCA 0.8.1)
+# MCP Registry & Directory Listing Metadata (GCA 0.9.0)
 
 This file provides copy-ready metadata for submitting GCA's zero-extra-dependency read-only MCP 2.0
-server to MCP registries and community directories (Smithery, Glama, mcp.so, Awesome MCP Servers,
-and `modelcontextprotocol/servers` community listings).
+server to MCP registries and community directories (Official MCP Registry, Smithery, Glama, mcp.so,
+Awesome MCP Servers, and `modelcontextprotocol/servers` community listings).
 
 ## Summary Fields
 
 - **Name**: `git-contribution-analyzer` (Display: `Git Contribution Analyzer (GCA)`)
 - **Tagline**: Local-first, read-only deterministic Git evidence & anti-hallucination MCP server
-  for daily recaps, Brag Documents, and evidence-backed resumes.
+  for daily recaps, anti-vanity Wrapped cards, Brag Documents, and evidence-backed resumes.
 - **Transport**: `stdio` (newline-delimited JSON-RPC 2.0, pure Python 3.12+ standard library)
 - **Protocol Versions**: `2025-03-26`, `2024-11-05`
 - **Capabilities**: 7 read-only tools, 4 built-in prompts, 2 sanitized resources
@@ -23,8 +23,8 @@ and `modelcontextprotocol/servers` community listings).
 ```json
 {
   "name": "io.github.panzerleader/git-contribution-analyzer",
-  "description": "Local-first, read-only Git contribution evidence & anti-hallucination MCP server for recaps, Brag Documents, and resumes.",
-  "version": "0.8.1",
+  "description": "Local-first, read-only Git evidence & anti-hallucination MCP server for recaps, Wrapped cards, Brag Documents, and resumes.",
+  "version": "0.9.0",
   "repository": {
     "url": "https://github.com/PANZERLEADER/git-contribution-analyzer",
     "source": "github"
@@ -33,12 +33,14 @@ and `modelcontextprotocol/servers` community listings).
     {
       "registryType": "pypi",
       "identifier": "git-contribution-analyzer",
-      "version": "0.8.1",
+      "version": "0.9.0",
       "transport": {
         "type": "stdio"
       },
       "runtimeHint": "uvx",
       "packageArguments": [
+        { "type": "positional", "value": "--from" },
+        { "type": "positional", "value": "git-contribution-analyzer" },
         { "type": "positional", "value": "gca" },
         { "type": "positional", "value": "serve" },
         { "type": "positional", "value": "--mcp" },
@@ -51,9 +53,16 @@ and `modelcontextprotocol/servers` community listings).
 
 ## One-Line Client Install Commands
 
-```powershell
+```bash
 gca install-agent --target antigravity --workspace . --apply
 gca install-agent --target claude --workspace . --apply
 gca install-agent --target codex --workspace . --apply
 gca install-agent --target cursor --workspace . --apply
 ```
+
+## Directory Submission Checklist
+
+1. **Official MCP Registry**: Submit `server.json` via `mcp-publisher` after PyPI `0.9.0` is live.
+2. **Smithery / Glama / mcp.so**: Submit repository URL + `uvx --from git-contribution-analyzer gca serve --mcp --workspace .` command.
+3. **Awesome MCP Servers**: PR under Developer Tools / Version Control with zero-dependency & read-only sandbox highlights.
+4. **GitHub Marketplace**: Publish root `action.yml` ("GCA Release Engineering Spotlight") when drafting the `v0.9.0` GitHub Release.

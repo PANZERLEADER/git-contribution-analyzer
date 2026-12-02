@@ -125,6 +125,29 @@ gca report <repo> --run <run-id> --format json --output report.json
 
 `report` 重放已持久化结果，并根据 run type 选择对应渲染器。
 
+## 可分享工程画像（Wrapped）与开源发版聚焦（Spotlight）
+
+```powershell
+# 个人反水分年度/季度工程画像（支持 SVG 卡片、离线交互式 HTML 与 Markdown）
+gca wrapped . --year 2026 --format svg --theme dark --output wrapped.svg
+gca wrapped . --year 2026 --privacy strict --format svg --output wrapped-private.svg
+gca wrapped . --quarter 2026-Q3 --open
+gca portfolio wrapped <portfolio> --year 2026 --privacy public --format html --open
+
+# 开源发版工程聚焦（自动对比最近两个 Release Tag，按字母序致谢贡献者，绝不排名）
+gca spotlight . --format markdown
+gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --format svg --output spotlight.svg
+gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
+```
+
+`wrapped` 仅将 `LANDED` / `RELEASED` 计为已交付并显式剥离 `AUTHORED_ONLY` 与 `REVERTED` 水分提交；
+支持 `--privacy public|strict`（`strict` 模式会自动匿名化仓库名并隐藏里程碑标题、原始 Evidence ID
+与成果正文，便于内网/闭源工程师安全公开分享），支持 `1200×630` SVG 卡片（`--theme dark|light`）、
+零外链交互式 HTML、Markdown 与版本化 JSON（`schemas/wrapped/v1.json`）。
+
+`spotlight` 面向开源发版维护者，按 Release Tag 或时间区间汇总已交付里程碑与模块演进，并按字母序致谢
+贡献者，绝不生成排名、个人评分或暴露邮箱（`schemas/spotlight/v1.json`）。
+
 ## Provider
 
 ```powershell

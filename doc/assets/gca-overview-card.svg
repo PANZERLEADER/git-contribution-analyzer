@@ -1,54 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="Git Contribution Analyzer 0.8.1 Architecture and Workflow Overview">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="Git Contribution Analyzer 0.9.0 Architecture and Workflow Overview">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#0b1120"/>
       <stop offset="100%" stop-color="#172554"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#22c55e"/>
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#4ade80"/>
     </linearGradient>
   </defs>
   <rect width="960" height="320" rx="16" fill="url(#bg)"/>
-  <rect x="24" y="22" width="180" height="26" rx="13" fill="#1e3a8a" stroke="#60a5fa" stroke-opacity="0.5"/>
-  <text x="114" y="39" text-anchor="middle" fill="#bfdbfe" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="600">LOCAL-FIRST · ZERO CDN</text>
-  <text x="24" y="84" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="28" font-weight="700">Git Contribution Analyzer (GCA 0.8.1)</text>
-  <text x="24" y="110" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="14">Deterministic Git Evidence · Daily Recaps · Brag Document Ledger · Read-Only MCP 2.0</text>
-  <rect x="24" y="124" width="912" height="2" fill="url(#accent)" opacity="0.7"/>
+  <rect x="24" y="22" width="290" height="26" rx="13" fill="#1e3a8a" stroke="#60a5fa" stroke-opacity="0.5"/>
+  <text x="169" y="39" text-anchor="middle" fill="#bfdbfe" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="600">DEVELOPER-OWNED · LOCAL-FIRST · ZERO CDN</text>
+  <text x="24" y="84" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="27" font-weight="700">GCA 0.9.0 — Verifiable Git Memory &amp; Anti-Hallucination MCP</text>
+  <text x="24" y="110" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13.5">Deterministic Git Evidence · Anti-Vanity Wrapped Cards · Read-Only MCP 2.0 · Open-Source Release Spotlight Action</text>
+  <rect x="24" y="124" width="912" height="2" fill="url(#accent)" opacity="0.75"/>
 
   <!-- Card 1 -->
   <rect x="24" y="144" width="214" height="150" rx="12" fill="#111827" stroke="#334155"/>
-  <text x="40" y="172" fill="#60a5fa" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">01 · 10-SECOND RECAP</text>
+  <text x="40" y="172" fill="#60a5fa" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700">01 · 10-SEC RECAP &amp; BRAG</text>
   <text x="40" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">Zero-Friction CLI</text>
-  <text x="40" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Auto-detects git user.email,</text>
-  <text x="40" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">auto-indexes .gca, opens HTML.</text>
+  <text x="40" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Auto-detects git email, syncs</text>
+  <text x="40" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">.gca &amp; links signed outcomes.</text>
   <rect x="38" y="252" width="186" height="28" rx="6" fill="#020617"/>
   <text x="48" y="270" fill="#4ade80" font-family="ui-monospace,Consolas,monospace" font-size="11">gca recap --open</text>
 
   <!-- Card 2 -->
   <rect x="256" y="144" width="214" height="150" rx="12" fill="#111827" stroke="#334155"/>
-  <text x="272" y="172" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">02 · READ-ONLY MCP 2.0</text>
-  <text x="272" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">AI Anti-Hallucination</text>
-  <text x="272" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">7 stdlib tools, 4 prompts, 2</text>
-  <text x="272" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">resources; single &amp; multi-repo.</text>
+  <text x="272" y="172" fill="#a78bfa" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700">02 · SHAREABLE WRAPPED</text>
+  <text x="272" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">Anti-Vanity Cards</text>
+  <text x="272" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">1200x630 SVG &amp; HTML; public</text>
+  <text x="272" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">or strict private-repo mode.</text>
   <rect x="270" y="252" width="186" height="28" rx="6" fill="#020617"/>
-  <text x="280" y="270" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="11">gca serve --mcp</text>
+  <text x="280" y="270" fill="#c4b5fd" font-family="ui-monospace,Consolas,monospace" font-size="11">gca wrapped --format svg</text>
 
   <!-- Card 3 -->
   <rect x="488" y="144" width="214" height="150" rx="12" fill="#111827" stroke="#334155"/>
-  <text x="504" y="172" fill="#4ade80" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">03 · BRAG LEDGER</text>
-  <text x="504" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">Verified Outcomes</text>
-  <text x="504" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Bind signed metrics to EV-xxx</text>
-  <text x="504" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">and export annual Brag Docs.</text>
+  <text x="504" y="172" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700">03 · READ-ONLY MCP 2.0</text>
+  <text x="504" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">AI Claim Auditor</text>
+  <text x="504" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Pure-stdlib 7 tools, 4 prompts,</text>
+  <text x="504" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">offline citation verification.</text>
   <rect x="502" y="252" width="186" height="28" rx="6" fill="#020617"/>
-  <text x="512" y="270" fill="#4ade80" font-family="ui-monospace,Consolas,monospace" font-size="11">gca brag --year 2026</text>
+  <text x="512" y="270" fill="#38bdf8" font-family="ui-monospace,Consolas,monospace" font-size="11">gca serve --mcp</text>
 
   <!-- Card 4 -->
   <rect x="720" y="144" width="216" height="150" rx="12" fill="#111827" stroke="#334155"/>
-  <text x="736" y="172" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="700">04 · OFFLINE HTML + GUI</text>
-  <text x="736" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">Visual &amp; Auditable</text>
-  <text x="736" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Interactive SVG charts, EV</text>
-  <text x="736" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">drawer, PDF print &amp; Qt GUI.</text>
+  <text x="736" y="172" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="11.5" font-weight="700">04 · OSS SPOTLIGHT ACTION</text>
+  <text x="736" y="198" fill="#f1f5f9" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="700">Unranked Releases</text>
+  <text x="736" y="220" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">Turnkey action.yml: milestones</text>
+  <text x="736" y="236" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="12">&amp; alphabetical contributor thanks.</text>
   <rect x="734" y="252" width="188" height="28" rx="6" fill="#020617"/>
-  <text x="744" y="270" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="11">--format html | gca-gui</text>
+  <text x="744" y="270" fill="#fbbf24" font-family="ui-monospace,Consolas,monospace" font-size="11">gca spotlight --open</text>
 </svg>
