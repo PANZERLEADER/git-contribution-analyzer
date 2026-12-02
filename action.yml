@@ -1,7 +1,7 @@
 name: "GCA Release Engineering Spotlight"
 description: >-
-  Generate auditable, zero-CDN Release Engineering Spotlight reports (Markdown, interactive HTML,
-  and 1200x630 SVG card) with alphabetical contributor acknowledgments and zero vanity rankings.
+  Generate auditable Release Spotlight reports (Markdown, offline HTML, SVG) with alphabetical
+  contributor thanks.
 author: "Git Contribution Analyzer Contributors"
 branding:
   icon: "award"

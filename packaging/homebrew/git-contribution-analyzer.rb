@@ -10,7 +10,7 @@ class GitContributionAnalyzer < Formula
   desc "Local-first deterministic Git evidence engine, Wrapped cards & read-only MCP server"
   homepage "https://github.com/PANZERLEADER/git-contribution-analyzer"
   url "https://files.pythonhosted.org/packages/source/g/git-contribution-analyzer/git_contribution_analyzer-0.9.0.tar.gz"
-  sha256 "<SHA256_OF_SDIST_TAR_GZ>"
+  sha256 "0f65d780d50f8043e3a19cde8fd8334098d1f6a9f4c63f2db871a55555a78d42"
   license "Apache-2.0"
 
   depends_on "python@3.12"

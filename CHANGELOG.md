@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.1 - 2026-12-02
+
+- Shorten root `action.yml` `description` under 125 characters so the **GCA Release Engineering
+  Spotlight** Composite Action passes GitHub Marketplace validation out of the box, and guard this
+  constraint in `tests/integration/test_wrapped_and_spotlight_cli.py`.
+- Fill verified `0.9.0` benchmark data into `doc/guides/launch-articles-0.9.0.md` and sync
+  `packaging/mcp/server.json` and `integrations/claude-plugin/` version metadata to `0.9.1`.
+
 ## 0.9.0 - 2026-12-02
 
 - Add shareable, anti-vanity Engineering Wrapped reports (`gca wrapped` and

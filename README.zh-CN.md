@@ -369,6 +369,7 @@ delivery 的 dense ranking；只有提供 `--ranking-config` YAML 时才生成 c
 - [LLM Provider 指南](doc/zh-CN/provider-guide.md)
 - [黄金数据集](doc/zh-CN/golden-dataset.md)
 - [开源项目 Spotlight GitHub Actions 模板](doc/zh-CN/github-actions-spotlight.md)
+- [0.9.1 发布说明](doc/zh-CN/release-0.9.1.md)
 - [0.9.0 发布说明](doc/zh-CN/release-0.9.0.md)
 - [0.8.1 发布说明](doc/zh-CN/release-0.8.1.md)
 - [0.8.0 发布说明](doc/zh-CN/release-0.8.0.md)

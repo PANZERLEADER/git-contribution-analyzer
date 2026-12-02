@@ -211,7 +211,7 @@ def test_cli_audit_and_mcp_gca_audit_claims_end_to_end(tmp_path: Path) -> None:
 def test_ecosystem_plugin_and_registry_manifests_are_valid() -> None:
     server_json = json.loads((ROOT / "packaging/mcp/server.json").read_text(encoding="utf-8"))
     assert server_json["name"] == "io.github.panzerleader/git-contribution-analyzer"
-    assert server_json["version"] == "0.9.0"
+    assert server_json["version"] == "0.9.1"
     assert server_json["packages"][0]["identifier"] == "git-contribution-analyzer"
     assert server_json["packages"][0]["runtimeHint"] == "uvx"
 
@@ -221,7 +221,7 @@ def test_ecosystem_plugin_and_registry_manifests_are_valid() -> None:
         )
     )
     assert claude_plugin["name"] == "gca-memory"
-    assert claude_plugin["version"] == "0.9.0"
+    assert claude_plugin["version"] == "0.9.1"
 
     claude_mcp = json.loads(
         (ROOT / "integrations/claude-plugin/.mcp.json").read_text(encoding="utf-8")

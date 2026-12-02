@@ -339,6 +339,7 @@ def test_root_composite_action_yaml_and_public_demo_bundle(tmp_path: Path) -> No
     action_path = ROOT / "action.yml"
     assert action_path.is_file()
     action_data = yaml.safe_load(action_path.read_text(encoding="utf-8"))
+    assert len(action_data["description"].strip()) < 125
     assert action_data["runs"]["using"] == "composite"
     assert "markdown-path" in action_data["outputs"]
     assert "html-path" in action_data["outputs"]

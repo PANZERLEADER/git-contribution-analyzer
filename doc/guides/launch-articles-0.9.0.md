@@ -26,7 +26,15 @@ bullets, it reliably falls into 5 subtle hallucination traps:
 We built **Git Contribution Analyzer (GCA)** — a **developer-owned, local-first** Python 3.12+
 engine (Apache-2.0) that separates deterministic Git facts from optional LLM phrasing. You can
 reproduce all 5 guardrail checks offline in 2 seconds via
-`python scripts/benchmark_anti_hallucination.py` (5/5 traps deterministically blocked).
+`python scripts/benchmark_anti_hallucination.py` (5/5 traps deterministically blocked):
+
+| ID | Hallucination Trap | GCA 0.9.0 Guardrail | Result |
+|---|---|---|---|
+| `H-01` | Unmerged branch inflation | Isolated as `AUTHORED_ONLY`; excluded from shipped totals | **PASS (Blocked)** |
+| `H-02` | Reverted commit counted as impact | Detected revert pair (`REVERTED`/`REWORK`); stripped | **PASS (Blocked)** |
+| `H-03` | Invented performance percentages | Rejected without signed `OUT-xxx` in `outcomes.yml` | **PASS (Blocked)** |
+| `H-04` | Leadership overclaiming (`LED`) | Pure Git evidence never unlocks `LED` ceiling | **PASS (Blocked)** |
+| `H-05` | Fake/unqualified EV citations | `gca audit` & MCP `gca_audit_claims` catch every violation | **PASS (Blocked)** |
 
 What is new in **0.9.0**:
 

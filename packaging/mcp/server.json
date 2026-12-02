@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.panzerleader/git-contribution-analyzer",
   "description": "Developer-owned, local-first read-only Git evidence & anti-hallucination MCP 2.0 server for recaps, claim audits, Wrapped cards, Brag Documents, and resumes.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "repository": {
     "url": "https://github.com/PANZERLEADER/git-contribution-analyzer",
     "source": "github"
@@ -11,7 +11,7 @@
     {
       "registryType": "pypi",
       "identifier": "git-contribution-analyzer",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "transport": {
         "type": "stdio"
       },

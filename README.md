@@ -431,6 +431,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
 - [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
 - [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [0.9.1 release](doc/releases/0.9.1.md)
 - [0.9.0 release](doc/releases/0.9.0.md)
 - [0.8.1 release](doc/releases/0.8.1.md)
 - [0.8.0 release](doc/releases/0.8.0.md)
