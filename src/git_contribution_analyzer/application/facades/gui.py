@@ -1,14 +1,22 @@
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from git_contribution_analyzer.adapters.git.repository_discovery import discover_repository
 from git_contribution_analyzer.adapters.llm.registry import build_provider
+from git_contribution_analyzer.adapters.reporting.audit_markdown import render_audit_markdown
 from git_contribution_analyzer.adapters.reporting.brag_markdown import render_brag_markdown
 from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
 from git_contribution_analyzer.adapters.reporting.recap_markdown import render_recap_markdown
+from git_contribution_analyzer.adapters.reporting.spotlight_markdown import (
+    render_spotlight_markdown,
+)
+from git_contribution_analyzer.adapters.reporting.spotlight_svg import render_spotlight_svg
+from git_contribution_analyzer.adapters.reporting.wrapped_markdown import render_wrapped_markdown
+from git_contribution_analyzer.adapters.reporting.wrapped_svg import render_wrapped_svg
 from git_contribution_analyzer.adapters.workspace.config import load_config
 from git_contribution_analyzer.adapters.workspace.layout import WorkspaceLayout
 from git_contribution_analyzer.adapters.workspace.ranking_config import load_ranking_config
@@ -36,6 +44,7 @@ from git_contribution_analyzer.application.services.time_boundaries import (
 from git_contribution_analyzer.application.use_cases.assess_portfolio import assess_portfolio
 from git_contribution_analyzer.application.use_cases.assess_work import assess_work
 from git_contribution_analyzer.application.use_cases.assess_work_series import assess_work_series
+from git_contribution_analyzer.application.use_cases.audit_claims import audit_claims
 from git_contribution_analyzer.application.use_cases.compare_assessment_runs import (
     compare_assessment_runs,
 )
@@ -46,6 +55,8 @@ from git_contribution_analyzer.application.use_cases.generate_portfolio_resume i
 )
 from git_contribution_analyzer.application.use_cases.generate_recap import generate_recap
 from git_contribution_analyzer.application.use_cases.generate_resume import generate_resume
+from git_contribution_analyzer.application.use_cases.generate_spotlight import generate_spotlight
+from git_contribution_analyzer.application.use_cases.generate_wrapped import generate_wrapped
 from git_contribution_analyzer.application.use_cases.get_portfolio_status import (
     get_portfolio_status,
 )
@@ -97,6 +108,12 @@ from git_contribution_analyzer.domain.services.ranking_rules import SUPPORTED_DI
 
 _TIME_BASES = {"AUTHORED", "COMMITTED", "MERGED", "LANDED", "RELEASED"}
 _PERIODS = {"week", "month", "quarter"}
+_SAFE_SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _safe_report_slug(value: str, fallback: str) -> str:
+    cleaned = _SAFE_SLUG_RE.sub("-", value.strip()).strip("-.")
+    return cleaned or fallback
 
 
 class GuiApplicationFacade:
@@ -433,6 +450,160 @@ class GuiApplicationFacade:
 
     def remove_outcome(self, path: Any, outcome_id: str) -> dict[str, Any]:
         return remove_outcome(Path(path), outcome_id=outcome_id)
+
+    def audit_claims(
+        self,
+        path: Any,
+        *,
+        markdown_text: str,
+        person_selector: str | None = None,
+        language: str = "zh-CN",
+        export_html: bool = False,
+    ) -> dict[str, Any]:
+        repo_path = Path(path)
+        data = audit_claims(
+            repo_path,
+            markdown_text=markdown_text,
+            person_selector=person_selector or None,
+            auto_sync=False,
+        )
+        report = data["report"]
+        markdown = render_audit_markdown(report, language=language)
+        html_path: str | None = None
+        if export_html:
+            repository = discover_repository(repo_path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            target = layout.reports / "claim-audit.html"
+            target.write_text(
+                render_html_report(report, language=language),
+                encoding="utf-8",
+                newline="\n",
+            )
+            html_path = str(target)
+        return {
+            "ok": bool(report["ok"]),
+            "report": report,
+            "markdown": markdown,
+            "htmlPath": html_path,
+        }
+
+    def generate_wrapped(
+        self,
+        path: Any,
+        *,
+        person_selector: str | None = None,
+        year: int | None = None,
+        quarter: str | None = None,
+        privacy_mode: str = "public",
+        theme: str = "dark",
+        language: str = "zh-CN",
+        export_html: bool = False,
+        export_svg: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        repo_path = Path(path)
+        data = generate_wrapped(
+            repo_path,
+            person_selector=person_selector or None,
+            year=year,
+            quarter=quarter or None,
+            privacy_mode=privacy_mode or "public",
+            auto_sync=False,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+        report = data["report"]
+        markdown = render_wrapped_markdown(report, language=language)
+        html_path: str | None = None
+        svg_path: str | None = None
+        if export_html or export_svg:
+            repository = discover_repository(repo_path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            period_slug = _safe_report_slug(str(report["period"]["label"]), "wrapped")
+            privacy_slug = _safe_report_slug(str(report["privacyMode"]), "public")
+            if export_html:
+                html_target = layout.reports / f"wrapped-{period_slug}-{privacy_slug}.html"
+                html_target.write_text(
+                    render_html_report(report, language=language),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                html_path = str(html_target)
+            if export_svg:
+                svg_target = layout.reports / f"wrapped-{period_slug}-{privacy_slug}.svg"
+                svg_target.write_text(
+                    render_wrapped_svg(report, language=language, theme=theme or "dark"),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                svg_path = str(svg_target)
+        return {
+            "report": report,
+            "markdown": markdown,
+            "htmlPath": html_path,
+            "svgPath": svg_path,
+        }
+
+    def generate_spotlight(
+        self,
+        path: Any,
+        *,
+        since_tag: str | None = None,
+        until_tag: str | None = None,
+        branch: str | None = None,
+        max_highlights: int = 12,
+        theme: str = "dark",
+        language: str = "zh-CN",
+        export_html: bool = False,
+        export_svg: bool = False,
+        progress: ProgressReporter | None = None,
+        cancellation: CancellationToken | None = None,
+    ) -> dict[str, Any]:
+        repo_path = Path(path)
+        data = generate_spotlight(
+            repo_path,
+            since_tag=since_tag or None,
+            until_tag=until_tag or None,
+            branch=branch or None,
+            max_highlights=max_highlights,
+            auto_sync=False,
+            progress=progress or NullProgressReporter(),
+            cancellation=cancellation or NeverCancelledToken(),
+        )
+        report = data["report"]
+        markdown = render_spotlight_markdown(report, language=language)
+        html_path: str | None = None
+        svg_path: str | None = None
+        if export_html or export_svg:
+            repository = discover_repository(repo_path)
+            layout = WorkspaceLayout.for_repository(repository.root)
+            layout.reports.mkdir(parents=True, exist_ok=True)
+            range_slug = _safe_report_slug(str(report["releaseRange"]["label"]), "spotlight")
+            if export_html:
+                html_target = layout.reports / f"spotlight-{range_slug}.html"
+                html_target.write_text(
+                    render_html_report(report, language=language),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                html_path = str(html_target)
+            if export_svg:
+                svg_target = layout.reports / f"spotlight-{range_slug}.svg"
+                svg_target.write_text(
+                    render_spotlight_svg(report, language=language, theme=theme or "dark"),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                svg_path = str(svg_target)
+        return {
+            "report": report,
+            "markdown": markdown,
+            "htmlPath": html_path,
+            "svgPath": svg_path,
+        }
 
     def list_providers(self, path: Any) -> dict[str, Any]:
         return list_providers(path)

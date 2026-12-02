@@ -94,3 +94,92 @@ def test_gui_facade_recap_brag_outcomes_and_html_export(tmp_path: Path) -> None:
 
     removed = facade.remove_outcome(repo_path, "OUT-001")
     assert removed["remainingOutcomes"] == 0
+
+
+def test_gui_facade_audit_wrapped_and_spotlight(tmp_path: Path) -> None:
+    repo_path = tmp_path / "gui-shareables"
+    repo = GitRepoBuilder.create(repo_path)
+    subprocess.run(["git", "-C", str(repo_path), "config", "user.name", "Alice"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo_path), "config", "user.email", "alice@example.com"],
+        check=True,
+    )
+
+    now = datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0)
+    repo.commit_text(
+        "src/order.py",
+        "def place_order() -> str:\n    return 'v1'\n",
+        "feat(order): bootstrap order service",
+        name="Alice",
+        email="alice@example.com",
+        authored_at=now - timedelta(days=3),
+    )
+    repo.tag("v1.0.0")
+    repo.commit_text(
+        "src/order.py",
+        "def place_order() -> str:\n    return 'v2'\n",
+        "feat(order): add idempotency check",
+        name="Alice",
+        email="alice@example.com",
+        authored_at=now - timedelta(days=1),
+    )
+    repo.tag("v1.1.0")
+
+    init_project(repo_path)
+    index_repository(repo_path, full_rebuild=False)
+    map_identity(
+        repo_path,
+        name="Alice",
+        email="alice@example.com",
+        person_name="Alice",
+        person_email="alice@example.com",
+    )
+    analysis = analyze_contributions(
+        repo_path,
+        person_selector="alice@example.com",
+        llm_provider=None,
+    )
+    ev_id = str(analysis["evidence"][0]["id"])
+
+    facade = GuiApplicationFacade()
+
+    # 1. Claim Audit (catches fabricated metric + passes valid EV citation)
+    bad_audit = facade.audit_claims(
+        repo_path,
+        markdown_text=f"- Led order architecture cutting latency by 50% [{ev_id}]",
+        language="en-US",
+        export_html=True,
+    )
+    assert bad_audit["ok"] is False
+    assert bad_audit["htmlPath"] is not None
+    assert Path(bad_audit["htmlPath"]).is_file()
+
+    # 2. Wrapped (strict privacy + SVG + HTML export)
+    wrapped = facade.generate_wrapped(
+        repo_path,
+        year=now.year,
+        privacy_mode="strict",
+        theme="light",
+        language="en-US",
+        export_html=True,
+        export_svg=True,
+    )
+    assert wrapped["report"]["privacyMode"] == "strict"
+    assert wrapped["htmlPath"] is not None and Path(wrapped["htmlPath"]).is_file()
+    assert wrapped["svgPath"] is not None and Path(wrapped["svgPath"]).is_file()
+    svg_text = Path(wrapped["svgPath"]).read_text(encoding="utf-8")
+    assert svg_text.startswith("<svg")
+    assert "gui-shareables" not in svg_text
+
+    # 3. Release Spotlight (auto latest 2 tags + SVG + HTML export)
+    spotlight = facade.generate_spotlight(
+        repo_path,
+        theme="dark",
+        language="en-US",
+        export_html=True,
+        export_svg=True,
+    )
+    assert spotlight["report"]["releaseRange"]["sinceTag"] == "v1.0.0"
+    assert spotlight["report"]["releaseRange"]["untilTag"] == "v1.1.0"
+    assert spotlight["htmlPath"] is not None and Path(spotlight["htmlPath"]).is_file()
+    assert spotlight["svgPath"] is not None and Path(spotlight["svgPath"]).is_file()

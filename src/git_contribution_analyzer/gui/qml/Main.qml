@@ -165,6 +165,8 @@ ApplicationWindow {
                         {label: qsTr("Resume"), shortLabel: "CV"},
                         {label: qsTr("Recap & Brag"), shortLabel: "RB"},
                         {label: qsTr("Outcomes"), shortLabel: "OC"},
+                        {label: qsTr("Claim Audit"), shortLabel: "AU"},
+                        {label: qsTr("Wrapped & Spotlight"), shortLabel: "WS"},
                         {label: qsTr("Settings"), shortLabel: "S"}
                     ]
 
@@ -1082,6 +1084,176 @@ ApplicationWindow {
                                     Label { text: model.evidenceSummary || ""; color: palette.mid; Layout.preferredWidth: 150; elide: Text.ElideRight }
                                     Button { text: qsTr("Remove"); onClicked: gca.removeOutcome(model.id || "") }
                                 }
+                            }
+                        }
+                    }
+
+                    // Claim Audit (Anti-Hallucination Draft Auditor)
+                    ScrollView {
+                        contentWidth: availableWidth
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 14
+                            anchors.margins: 28
+                            Label { text: qsTr("Anti-Hallucination Claim Audit"); font.pixelSize: 24; font.bold: true }
+                            GridLayout {
+                                columns: width < 780 ? 1 : 2
+                                Layout.fillWidth: true
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Person (blank = local git user)") }
+                                    TextField { id: auditPerson; Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Language") }
+                                    ComboBox { id: auditLanguage; model: ["zh-CN", "en-US"]; Layout.fillWidth: true }
+                                }
+                            }
+                            Label { text: qsTr("Paste resume bullets, Brag items, or weekly update draft") }
+                            TextArea {
+                                id: auditDraftInput
+                                placeholderText: qsTr("- Implemented checkout retry guard [EV-001]\n- Led platform redesign cutting latency by 50%")
+                                wrapMode: TextEdit.Wrap
+                                font.family: "monospace"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 160
+                            }
+                            RowLayout {
+                                CheckBox { id: auditOpenHtml; text: qsTr("Export & open HTML report"); checked: true }
+                                Label {
+                                    text: gca.auditSummary
+                                    font.bold: true
+                                    color: gca.auditPassed ? "#15803d" : "#b42318"
+                                    Layout.fillWidth: true
+                                }
+                                Button {
+                                    text: qsTr("Audit Claims")
+                                    enabled: gca.workspaceInitialized && !gca.busy && auditDraftInput.text.trim().length > 0
+                                    onClicked: gca.auditClaims({
+                                        markdownText: auditDraftInput.text,
+                                        person: auditPerson.text,
+                                        language: auditLanguage.currentText,
+                                        exportHtml: auditOpenHtml.checked,
+                                        openHtml: auditOpenHtml.checked
+                                    })
+                                }
+                                Button {
+                                    text: qsTr("Open Audit HTML")
+                                    enabled: gca.lastAuditHtmlPath.length > 0
+                                    onClicked: gca.openLocalReport(gca.lastAuditHtmlPath)
+                                }
+                            }
+                            TextArea {
+                                text: gca.auditMarkdown
+                                readOnly: true
+                                wrapMode: TextEdit.Wrap
+                                font.family: "monospace"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 280
+                            }
+                        }
+                    }
+
+                    // Wrapped & Release Spotlight
+                    ScrollView {
+                        contentWidth: availableWidth
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 14
+                            anchors.margins: 28
+                            Label { text: qsTr("Engineering Wrapped & Release Spotlight"); font.pixelSize: 24; font.bold: true }
+                            GridLayout {
+                                columns: width < 780 ? 1 : 3
+                                Layout.fillWidth: true
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Person (Wrapped)") }
+                                    TextField { id: wrappedPerson; placeholderText: qsTr("blank = local git user"); Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Year / Quarter (Wrapped)") }
+                                    TextField { id: wrappedPeriodInput; placeholderText: "2026"; Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Privacy mode (Wrapped)") }
+                                    ComboBox { id: wrappedPrivacy; model: ["public", "strict"]; Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Since tag (Spotlight)") }
+                                    TextField { id: spotlightSinceTag; placeholderText: qsTr("blank = auto latest 2 tags"); Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Until tag (Spotlight)") }
+                                    TextField { id: spotlightUntilTag; placeholderText: qsTr("blank = auto latest tag"); Layout.fillWidth: true }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Label { text: qsTr("Theme & Language") }
+                                    RowLayout {
+                                        ComboBox { id: shareableTheme; model: ["dark", "light"]; Layout.fillWidth: true }
+                                        ComboBox { id: shareableLanguage; model: ["zh-CN", "en-US"]; Layout.fillWidth: true }
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                CheckBox { id: shareableExportSvg; text: qsTr("Export 1200x630 SVG"); checked: true }
+                                CheckBox { id: shareableOpenHtml; text: qsTr("Export & open HTML"); checked: true }
+                                Item { Layout.fillWidth: true }
+                                Button {
+                                    text: qsTr("Generate Wrapped")
+                                    enabled: gca.workspaceInitialized && !gca.busy
+                                    onClicked: {
+                                        var pText = wrappedPeriodInput.text.trim()
+                                        var isQuarter = pText.indexOf("-Q") !== -1 || pText.indexOf("-q") !== -1
+                                        gca.generateWrapped({
+                                            person: wrappedPerson.text,
+                                            year: isQuarter ? "" : pText,
+                                            quarter: isQuarter ? pText : "",
+                                            privacy: wrappedPrivacy.currentText,
+                                            theme: shareableTheme.currentText,
+                                            language: shareableLanguage.currentText,
+                                            exportSvg: shareableExportSvg.checked,
+                                            exportHtml: shareableOpenHtml.checked,
+                                            openHtml: shareableOpenHtml.checked
+                                        })
+                                    }
+                                }
+                                Button {
+                                    text: qsTr("Generate Spotlight")
+                                    enabled: gca.workspaceInitialized && !gca.busy
+                                    onClicked: gca.generateSpotlight({
+                                        sinceTag: spotlightSinceTag.text,
+                                        untilTag: spotlightUntilTag.text,
+                                        theme: shareableTheme.currentText,
+                                        language: shareableLanguage.currentText,
+                                        exportSvg: shareableExportSvg.checked,
+                                        exportHtml: shareableOpenHtml.checked,
+                                        openHtml: shareableOpenHtml.checked
+                                    })
+                                }
+                                Button {
+                                    text: qsTr("Open SVG")
+                                    enabled: gca.lastSvgReportPath.length > 0
+                                    onClicked: gca.openLocalReport(gca.lastSvgReportPath)
+                                }
+                                Button {
+                                    text: qsTr("Open HTML")
+                                    enabled: gca.lastShareableHtmlPath.length > 0
+                                    onClicked: gca.openLocalReport(gca.lastShareableHtmlPath)
+                                }
+                            }
+                            TextArea {
+                                text: gca.shareableMarkdown
+                                readOnly: true
+                                wrapMode: TextEdit.Wrap
+                                font.family: "monospace"
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 320
                             }
                         }
                     }

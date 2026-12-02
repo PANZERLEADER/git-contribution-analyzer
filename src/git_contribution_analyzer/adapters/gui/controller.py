@@ -38,6 +38,8 @@ class GuiController(QObject):
     structuralChanged = Signal()
     recapChanged = Signal()
     outcomesChanged = Signal()
+    auditChanged = Signal()
+    shareablesChanged = Signal()
     recentChanged = Signal()
     notification = Signal(str)
 
@@ -65,6 +67,13 @@ class GuiController(QObject):
         self._current_report_json = ""
         self._recap_markdown = ""
         self._last_html_report_path = ""
+        self._audit_markdown = ""
+        self._audit_passed = True
+        self._audit_summary = ""
+        self._last_audit_html_path = ""
+        self._shareable_markdown = ""
+        self._last_shareable_html_path = ""
+        self._last_svg_report_path = ""
         self._callbacks: dict[str, SuccessCallback] = {}
 
         self._people_model = DictTableModel(
@@ -284,6 +293,34 @@ class GuiController(QObject):
     @Property(str, notify=recapChanged)
     def lastHtmlReportPath(self) -> str:
         return self._last_html_report_path
+
+    @Property(str, notify=auditChanged)
+    def auditMarkdown(self) -> str:
+        return self._audit_markdown
+
+    @Property(bool, notify=auditChanged)
+    def auditPassed(self) -> bool:
+        return self._audit_passed
+
+    @Property(str, notify=auditChanged)
+    def auditSummary(self) -> str:
+        return self._audit_summary
+
+    @Property(str, notify=auditChanged)
+    def lastAuditHtmlPath(self) -> str:
+        return self._last_audit_html_path
+
+    @Property(str, notify=shareablesChanged)
+    def shareableMarkdown(self) -> str:
+        return self._shareable_markdown
+
+    @Property(str, notify=shareablesChanged)
+    def lastShareableHtmlPath(self) -> str:
+        return self._last_shareable_html_path
+
+    @Property(str, notify=shareablesChanged)
+    def lastSvgReportPath(self) -> str:
+        return self._last_svg_report_path
 
     @Slot(str)
     def openRepository(self, value: str) -> None:
@@ -800,6 +837,152 @@ class GuiController(QObject):
         target = Path(cleaned).expanduser().resolve()
         if target.is_file():
             webbrowser.open(target.as_uri())
+
+    @Slot("QVariantMap")
+    def auditClaims(self, values: dict[str, Any]) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+        markdown_text = str(values.get("markdownText", ""))
+        person = self._optional_text(values.get("person"))
+        language = str(values.get("language", "zh-CN"))
+        export_html = bool(values.get("exportHtml", False))
+        open_html = bool(values.get("openHtml", False))
+
+        def on_success(result: dict[str, Any]) -> None:
+            report = result.get("report") or {}
+            summary = report.get("summary") or {}
+            self._audit_passed = bool(result.get("ok", False))
+            self._audit_markdown = str(result.get("markdown") or "")
+            total = int(summary.get("totalClaims", 0))
+            failed = int(summary.get("failedClaims", 0))
+            warned = int(summary.get("warningClaims", 0))
+            self._audit_summary = (
+                f"PASS · {total} claims ({warned} warnings)"
+                if self._audit_passed
+                else f"ISSUES FOUND · {failed} failed / {warned} warnings ({total} claims)"
+            )
+            html_path = str(result.get("htmlPath") or "")
+            self._last_audit_html_path = html_path
+            self.auditChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit(
+                "Claim audit passed" if self._audit_passed else "Claim audit found issues"
+            )
+
+        self._submit(
+            path,
+            "audit_claims",
+            False,
+            lambda reporter, token: self._facade.audit_claims(
+                path,
+                markdown_text=markdown_text,
+                person_selector=person,
+                language=language,
+                export_html=export_html or open_html,
+            ),
+            on_success,
+        )
+
+    @Slot("QVariantMap")
+    def generateWrapped(self, values: dict[str, Any]) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+        person = self._optional_text(values.get("person"))
+        year_text = self._optional_text(values.get("year"))
+        year = int(year_text) if year_text and year_text.isdigit() else None
+        quarter = self._optional_text(values.get("quarter"))
+        privacy = self._optional_text(values.get("privacy")) or "public"
+        theme = self._optional_text(values.get("theme")) or "dark"
+        language = str(values.get("language", "zh-CN"))
+        export_html = bool(values.get("exportHtml", False))
+        export_svg = bool(values.get("exportSvg", True))
+        open_html = bool(values.get("openHtml", False))
+
+        def on_success(result: dict[str, Any]) -> None:
+            self._shareable_markdown = str(result.get("markdown") or "")
+            html_path = str(result.get("htmlPath") or "")
+            svg_path = str(result.get("svgPath") or "")
+            self._last_shareable_html_path = html_path
+            self._last_svg_report_path = svg_path
+            self.shareablesChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit(
+                f"Wrapped ready ({svg_path or html_path})"
+                if (svg_path or html_path)
+                else "Wrapped generated"
+            )
+
+        self._submit(
+            path,
+            "wrapped",
+            False,
+            lambda reporter, token: self._facade.generate_wrapped(
+                path,
+                person_selector=person,
+                year=year,
+                quarter=quarter,
+                privacy_mode=privacy,
+                theme=theme,
+                language=language,
+                export_html=export_html or open_html,
+                export_svg=export_svg,
+                progress=reporter,
+                cancellation=token,
+            ),
+            on_success,
+        )
+
+    @Slot("QVariantMap")
+    def generateSpotlight(self, values: dict[str, Any]) -> None:
+        path = self._require_repository()
+        if path is None:
+            return
+        since_tag = self._optional_text(values.get("sinceTag"))
+        until_tag = self._optional_text(values.get("untilTag"))
+        branch = self._optional_text(values.get("branch"))
+        theme = self._optional_text(values.get("theme")) or "dark"
+        language = str(values.get("language", "zh-CN"))
+        export_html = bool(values.get("exportHtml", False))
+        export_svg = bool(values.get("exportSvg", True))
+        open_html = bool(values.get("openHtml", False))
+
+        def on_success(result: dict[str, Any]) -> None:
+            self._shareable_markdown = str(result.get("markdown") or "")
+            html_path = str(result.get("htmlPath") or "")
+            svg_path = str(result.get("svgPath") or "")
+            self._last_shareable_html_path = html_path
+            self._last_svg_report_path = svg_path
+            self.shareablesChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit(
+                f"Spotlight ready ({svg_path or html_path})"
+                if (svg_path or html_path)
+                else "Spotlight generated"
+            )
+
+        self._submit(
+            path,
+            "spotlight",
+            False,
+            lambda reporter, token: self._facade.generate_spotlight(
+                path,
+                since_tag=since_tag,
+                until_tag=until_tag,
+                branch=branch,
+                theme=theme,
+                language=language,
+                export_html=export_html or open_html,
+                export_svg=export_svg,
+                progress=reporter,
+                cancellation=token,
+            ),
+            on_success,
+        )
 
     @Slot()
     def testProvider(self) -> None:
