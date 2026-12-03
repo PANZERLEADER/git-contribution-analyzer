@@ -16,9 +16,12 @@ repository facts (`LANDED` / `RELEASED` vs `AUTHORED_ONLY` / `REVERTED`) from op
 so your weekly updates, shareable Engineering Wrapped cards, Brag Documents, resumes, and
 open-source release notes stay 100% evidence-backed.
 
-The **1.0.0** Production/Stable release ships a pure-native Git indexing engine (removing PyDriller
-and cutting large-repo SQLite footprint by up to 91%), 12 read-only MCP 2.0 tools, full `gca-gui`
-desktop parity, and `1.x` compatibility guarantees:
+The **1.1.0** release builds on the `1.0.0` Production/Stable foundation with hardened native Git
+indexing (safe non-commit tag skipping, custom remote discovery, shallow-clone diagnostics), **13
+read-only MCP 2.0 tools** with standard `2025-03-26` `annotations` and a **9-client
+`install-agent`**, desktop **Multi-Repository Portfolio Workbench + live Chinese/English UI** in
+`gca-gui`, and zero-migration observation-only **Collaboration & Bus Factor Insights
+(`gca insights`)**:
 
 - **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run in any Git repo with zero setup —
   auto-detects local `git config user.email`, auto-indexes `.gca/`, separates `LANDED+RELEASED`

@@ -1,8 +1,8 @@
 # Homebrew Formula template for PANZERLEADER/homebrew-tap
-# Generated deterministically from pyproject.toml & uv.lock for v1.0.0.
+# Generated deterministically from pyproject.toml & uv.lock for v1.1.0.
 # Regenerate after dependency or version updates via:
 #   python scripts/render_homebrew_formula.py --write
-# After publishing v1.0.0 to GitHub Releases / PyPI:
+# After publishing v1.1.0 to GitHub Releases / PyPI:
 #   1. Copy this file to Formula/git-contribution-analyzer.rb in
 #      PANZERLEADER/homebrew-tap.
 #   2. Users install with: brew install PANZERLEADER/tap/git-contribution-analyzer
@@ -12,7 +12,7 @@ class GitContributionAnalyzer < Formula
 
   desc "Local-first deterministic Git evidence engine, Wrapped cards & MCP server"
   homepage "https://github.com/PANZERLEADER/git-contribution-analyzer"
-  url "https://files.pythonhosted.org/packages/source/g/git-contribution-analyzer/git_contribution_analyzer-1.0.0.tar.gz"
+  url "https://files.pythonhosted.org/packages/source/g/git-contribution-analyzer/git_contribution_analyzer-1.1.0.tar.gz"
   sha256 "REPLACE_WITH_V1_0_0_PYPI_SDIST_SHA256"
   license "Apache-2.0"
 
@@ -159,6 +159,6 @@ class GitContributionAnalyzer < Formula
   end
 
   test do
-    assert_match "1.0.0", shell_output("#{bin}/gca --version")
+    assert_match "1.1.0", shell_output("#{bin}/gca --version")
   end
 end

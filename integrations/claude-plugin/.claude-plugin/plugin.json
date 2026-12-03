@@ -1,6 +1,6 @@
 {
   "name": "gca-memory",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local-first deterministic Git evidence & anti-hallucination MCP 2.0 plugin for standup recaps, resume claim audits, Brag Documents, and anti-vanity Wrapped cards.",
   "author": {
     "name": "Git Contribution Analyzer Contributors",

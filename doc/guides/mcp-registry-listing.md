@@ -1,4 +1,4 @@
-# MCP Registry & Directory Listing Metadata (GCA 1.0.0)
+# MCP Registry & Directory Listing Metadata (GCA 1.1.0)
 
 This file provides copy-ready metadata for submitting GCA's zero-extra-dependency read-only MCP 2.0
 server to MCP registries and community directories (Official MCP Registry, Smithery, Glama, mcp.so,
@@ -8,10 +8,10 @@ Awesome MCP Servers, and `modelcontextprotocol/servers` community listings).
 
 - **Name**: `git-contribution-analyzer` (Display: `Git Contribution Analyzer (GCA)`)
 - **Tagline**: Local-first, read-only deterministic Git evidence & anti-hallucination MCP server
-  for daily recaps, anti-vanity Wrapped cards, Brag Documents, and evidence-backed resumes.
+  for daily recaps, anti-vanity Wrapped cards, Brag Documents, engineering insights, and resumes.
 - **Transport**: `stdio` (newline-delimited JSON-RPC 2.0, pure Python 3.12+ standard library)
 - **Protocol Versions**: `2025-03-26`, `2024-11-05`
-- **Capabilities**: 12 read-only tools (including `gca_audit_claims`, `gca_list_outcomes`, `gca_generate_brag`, `gca_generate_wrapped`, and `gca_generate_spotlight`), 4 built-in prompts, 2 sanitized resources
+- **Capabilities**: 13 read-only tools with MCP `2025-03-26` `annotations` (`readOnlyHint: true`, including `gca_audit_claims`, `gca_list_outcomes`, `gca_generate_brag`, `gca_generate_wrapped`, `gca_generate_spotlight`, and `gca_get_insights`), 4 built-in prompts, 2 sanitized resources
 - **Security Model**: Explicit `--workspace` allowlist path sandbox, read-only queries, zero source
   code diffs, author emails and host absolute paths redacted.
 - **License**: Apache-2.0
@@ -24,7 +24,7 @@ Awesome MCP Servers, and `modelcontextprotocol/servers` community listings).
 {
   "name": "io.github.panzerleader/git-contribution-analyzer",
   "description": "Developer-owned, local-first read-only Git evidence & anti-hallucination MCP 2.0 server for recaps, claim audits, Wrapped cards, Brag Documents, and resumes.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "repository": {
     "url": "https://github.com/PANZERLEADER/git-contribution-analyzer",
     "source": "github"
@@ -33,7 +33,7 @@ Awesome MCP Servers, and `modelcontextprotocol/servers` community listings).
     {
       "registryType": "pypi",
       "identifier": "git-contribution-analyzer",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "transport": {
         "type": "stdio"
       },
@@ -58,6 +58,11 @@ gca install-agent --target antigravity --workspace . --apply
 gca install-agent --target claude --workspace . --apply
 gca install-agent --target codex --workspace . --apply
 gca install-agent --target cursor --workspace . --apply
+gca install-agent --target vscode --workspace . --apply
+gca install-agent --target windsurf --workspace . --apply
+gca install-agent --target cline --workspace . --apply
+gca install-agent --target zed --workspace . --apply
+gca install-agent --target gemini-cli --workspace . --apply
 ```
 
 ## Directory Submission Checklist

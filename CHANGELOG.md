@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-03
+
+- Harden `NativeGitHistory` against heterogeneous real-world repositories: safely skip non-commit
+  tags (`blob`/`tree`) with transparent warnings instead of aborting indexing, discover refs across
+  all custom remotes (`refs/remotes/`), and detect shallow clones (`git rev-parse --is-shallow-repository`)
+  in `gca doctor`, `gca status`, `gca index`/`sync`, and insights gaps.
+- Upgrade the zero-dependency read-only MCP 2.0 server to **13 tools** with standard MCP
+  `2025-03-26` tool `annotations` (`readOnlyHint: true`, `destructiveHint: false`,
+  `idempotentHint: true`, `openWorldHint: false`) on every tool, adding `gca_get_insights`.
+- Expand `gca install-agent` from 4 to **9 AI Coding Agent clients**: `antigravity`, `codex`,
+  `claude`, `cursor`, `vscode`, `windsurf`, `cline`, `zed`, and `gemini-cli`, and automate floating
+  `v1` GitHub Action tag synchronization in `.github/workflows/release.yml`.
+- Modularize five oversized core files with 100% backward-compatible public facades: split
+  `adapters/reporting/html_report.py` into `adapters/reporting/html/`, `adapters/mcp/tools.py`
+  with `sandbox.py` + `sanitizers.py`, `cli/app.py` with `cli/experience_commands.py`,
+  `adapters/gui/controller.py` with `controller_helpers.py` + `i18n.py`, and `gui/qml/Main.qml`
+  into `gui/qml/pages/*.qml`.
+- Bring **Multi-Repository Portfolio Workbench** and **native Simplified Chinese (`zh-CN`) /
+  English (`en-US`) live UI language switching** to `gca-gui` via `PortfolioPage.qml`,
+  `GuiController`, and `SettingsPage.qml`.
+- Add zero-migration, observation-only **Collaboration & Ownership Insights** (`gca insights`,
+  `gca_get_insights`, and `schemas/insights/v1.json`): deterministic `Co-authored-by` /
+  `Assisted-by` / AI coding agent attribution (`collaboration-signals-v1`) and module-level Bus
+  Factor / Knowledge Silos (`ownership-signals-v1`), strictly decoupled from workload, difficulty,
+  ranking, resume caps, and raw emails (`observationOnly: true`, `automaticDifficultyPromotion: false`).
+
 ## 1.0.0 - 2026-12-03
 
 - Graduate Git Contribution Analyzer to **1.0.0 (`Development Status :: 5 - Production/Stable`)**

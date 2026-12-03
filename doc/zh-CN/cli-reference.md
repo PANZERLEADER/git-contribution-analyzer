@@ -143,7 +143,17 @@ gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
 gca audit . --file resume.md --open
 gca audit . --file resume.md --strict --json
 gca audit . --text "- 延迟降低 45% [EV-001]"
+
+# 工程协作轨迹（Co-authored-by / AI 协同）与 Bus Factor 知识孤岛观察（纯观察、零迁移、零排名）
+gca insights . --format markdown
+gca insights . --since 2026-01-01 --format html --open
+gca insights . --json
 ```
+
+`insights` 基于既有 SQLite 索引零迁移计算纯确定性 `collaboration-signals-v1`（解析显式
+`Co-authored-by` / `Assisted-by` / `Reviewed-by` / `Signed-off-by` 与 AI 协同署名分布）及
+`ownership-signals-v1`（仓库与模块级 Bus Factor 及知识孤岛风险，`schemas/insights/v1.json`），
+严格保持 `observationOnly: true` 与 `automaticDifficultyPromotion: false`，绝不输出个人排行榜或原始邮箱。
 
 `wrapped` 仅将 `LANDED` / `RELEASED` 计为已交付并显式剥离 `AUTHORED_ONLY` 与 `REVERTED` 水分提交；
 支持 `--privacy public|strict`（`strict` 模式会自动匿名化仓库名并隐藏里程碑标题、原始 Evidence ID
