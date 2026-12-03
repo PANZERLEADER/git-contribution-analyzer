@@ -2,10 +2,12 @@
 
 [简体中文](../zh-CN/mcp-guide.md)
 
-GCA `1.0.0` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
-server (`gca serve --mcp`) so AI coding agents (**Antigravity**, **Claude Code**, **OpenAI Codex**,
-and **Cursor**) can query deterministic Git contribution evidence and verify `<repoKey>:EV-xxx`
-citations locally without hallucinating metrics or reading raw source code diffs.
+GCA `1.1.0` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
+server (`gca serve --mcp`) with standard MCP `2025-03-26` tool `annotations` (`readOnlyHint: true`)
+so AI coding agents (**Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **VS Code**,
+**Windsurf**, **Cline**, **Zed**, and **Gemini CLI**) can query deterministic Git contribution
+evidence and verify `<repoKey>:EV-xxx` citations locally without hallucinating metrics or reading
+raw source code diffs.
 
 ## Why Use GCA as an MCP Server?
 
@@ -44,11 +46,13 @@ automatically expands args to `["--from", "git-contribution-analyzer", "gca", "s
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 
-## Exposed 12 Read-Only Tools (Single Repo & Portfolio)
+## Exposed 13 Read-Only Tools (Single Repo & Portfolio)
 
-All tools accept either a single Git repository or a portfolio directory (defaulting to the first
-configured `--workspace` root) and infer `person` automatically from local `git config user.email`
-or a unique portfolio identity when omitted:
+All tools emit MCP `2025-03-26` read-only `annotations` (`readOnlyHint: true`,
+`destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`), accept either a single
+Git repository or a portfolio directory (defaulting to the first configured `--workspace` root), and
+infer `person` automatically from local `git config user.email` or a unique portfolio identity when
+omitted:
 
 | Tool | Purpose | Key Inputs |
 |---|---|---|
@@ -64,6 +68,7 @@ or a unique portfolio identity when omitted:
 | `gca_generate_brag` | Evidence-backed annual/quarterly Brag Document combining landed Git work & `outcomes.yml` | `portfolioDir?`, `targetDir?`, `person?`, `year?`, `quarter?`, `since?`, `until?`, `language?` |
 | `gca_generate_wrapped` | Shareable anti-vanity Engineering Wrapped (`public`/`strict` privacy, optional inline SVG) | `portfolioDir?`, `targetDir?`, `person?`, `year?`, `quarter?`, `privacy?`, `theme?`, `includeSvg?`, `language?` |
 | `gca_generate_spotlight` | Transparent, unranked Open-Source Release Spotlight across two tags (optional inline SVG) | `targetDir?`, `sinceTag?`, `untilTag?`, `since?`, `until?`, `branch?`, `maxHighlights?`, `theme?`, `includeSvg?`, `language?` |
+| `gca_get_insights` | Observation-only collaboration trailers (`Co-authored-by`/AI) and module Bus Factor / Knowledge Silos | `targetDir?`, `since?`, `until?`, `maxModules?`, `language?` |
 
 ## Built-In MCP Prompts & Read-Only Resources (`0.8.0`)
 

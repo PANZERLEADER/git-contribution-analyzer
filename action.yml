@@ -49,7 +49,7 @@ inputs:
     required: false
     default: "dist/release-spotlight"
   gca-version:
-    description: "Optional PyPI version specifier for git-contribution-analyzer (e.g. ==1.0.0)."
+    description: "Optional PyPI version specifier for git-contribution-analyzer (e.g. ==1.1.0)."
     required: false
     default: ""
   write-step-summary:

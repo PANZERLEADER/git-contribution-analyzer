@@ -8,7 +8,7 @@
 
 [简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Release Spotlight Action](doc/guides/github-actions-spotlight.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 1.0.0 Overview](doc/assets/gca-overview-card.svg)
+![GCA 1.1.0 Overview](doc/assets/gca-overview-card.svg)
 
 **Developer-owned, local-first Git memory engine and read-only anti-hallucination MCP server** —
 never a manager surveillance dashboard or commit/LOC leaderboard. GCA separates verifiable Git
@@ -33,13 +33,15 @@ read-only MCP 2.0 tools** with standard `2025-03-26` `annotations` and a **9-cli
 - **Turnkey Open-Source Release Spotlight (`gca spotlight` + `action.yml`)**: Drop-in GitHub
   Composite Action that auto-detects the latest two release tags, summarizes evidence-backed
   milestones (`EV-xxx`), and acknowledges contributors **alphabetically with zero rankings**.
-- **Pure-Stdlib Read-Only MCP 2.0 & Claim Auditor (`gca audit`, `gca serve --mcp`, `gca outcome`, `gca brag`)**:
-  Audit existing resume/weekly drafts line-by-line (`gca audit --file resume.md --open`), expose
-  **12 workspace-sandboxed tools** (covering recaps, resumes, claim audits, outcomes, Brag
-  Documents, Wrapped cards, and Release Spotlight), 4 built-in prompts, 2 sanitized
-  resources, and ready-to-install plugins for Claude Code (`integrations/claude-plugin/`), Cursor
-  (`integrations/cursor/`), and Agent Skills (`integrations/agent-skill/`) — zero extra runtime
-  dependencies, zero source diffs or emails leaked.
+- **Pure-Stdlib Read-Only MCP 2.0 & Claim Auditor (`gca audit`, `gca serve --mcp`, `gca outcome`, `gca brag`, `gca insights`)**:
+  Audit existing resume/weekly drafts line-by-line (`gca audit --file resume.md --open`), inspect
+  observation-only `Co-authored-by`/AI attribution and Bus Factor silos (`gca insights --open`),
+  expose **13 workspace-sandboxed tools** with standard MCP `2025-03-26` read-only `annotations`
+  (covering recaps, resumes, claim audits, outcomes, Brag Documents, Wrapped cards, Release
+  Spotlight, and insights), 4 built-in prompts, 2 sanitized resources, and ready-to-install plugins
+  for Claude Code (`integrations/claude-plugin/`), Cursor (`integrations/cursor/`), and Agent Skills
+  (`integrations/agent-skill/`) — zero extra runtime dependencies, zero source diffs or emails
+  leaked.
 
 ![GCA Anti-Hallucination Claim Audit Demo](doc/assets/claim-audit-demo.svg)
 
@@ -52,7 +54,7 @@ read-only MCP 2.0 tools** with standard `2025-03-26` `annotations` and a **9-cli
 
 ## Why GCA vs. Asking an LLM Directly Over `git log`?
 
-| Capability | Raw LLM over `git log` | GCA (`1.0.0`) |
+| Capability | Raw LLM over `git log` | GCA (`1.1.0`) |
 |---|---|---|
 | Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
 | Reverted commits & merge noise | Counted as shipped work | `REVERTED` isolated into rework; patch-ID deduplication |
@@ -89,7 +91,10 @@ gca audit . --file resume.md --open
 # Generate an unranked Open-Source Release Spotlight across your latest two tags
 gca spotlight . --open
 
-# Preview or install read-only MCP 2.0 config for Antigravity / Codex / Claude / Cursor
+# Inspect observation-only collaboration trailers (Co-authored-by / AI) & Bus Factor silos
+gca insights . --open
+
+# Preview or install read-only MCP 2.0 config for 9 AI coding agents
 gca install-agent --target antigravity --workspace .
 gca install-agent --target antigravity --workspace . --apply
 
@@ -99,7 +104,7 @@ python scripts/build_public_demo.py --output dist/public-demo
 
 ## AI Coding Agent Plugins & MCP 2.0 Distribution
 
-- **One-line MCP 2.0 install**: `gca install-agent --target <antigravity|claude|codex|cursor> --workspace . --apply`
+- **One-line MCP 2.0 install (9 clients)**: `gca install-agent --target <antigravity|claude|codex|cursor|vscode|windsurf|cline|zed|gemini-cli> --workspace . --apply`
 - **Claude Code Plugin**: [`integrations/claude-plugin/`](integrations/claude-plugin/.claude-plugin/plugin.json) (includes `.mcp.json` + `gca-memory` skill)
 - **Cursor Rule & MCP Template**: [`integrations/cursor/`](integrations/cursor/.cursor/rules/gca-anti-hallucination.mdc)
 - **Cross-Platform Agent Skill**: [`integrations/agent-skill/SKILL.md`](integrations/agent-skill/SKILL.md)
@@ -437,6 +442,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
 - [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
 - [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [1.1.0 release](doc/releases/1.1.0.md)
 - [1.0.0 release](doc/releases/1.0.0.md)
 - [0.9.1 release](doc/releases/0.9.1.md)
 - [0.9.0 release](doc/releases/0.9.0.md)

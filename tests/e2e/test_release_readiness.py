@@ -331,8 +331,15 @@ def test_should_keep_distribution_manifests_and_docs_version_synced() -> None:
     assert glama_manifest["maintainers"]
 
     for rel in (
+        "README.md",
+        "README.zh-CN.md",
+        "action.yml",
+        "doc/assets/gca-overview-card.svg",
+        "doc/assets/claim-audit-demo.svg",
         "doc/guides/installation.md",
         "doc/zh-CN/installation.md",
+        "doc/guides/mcp-guide.md",
+        "doc/zh-CN/mcp-guide.md",
         "doc/guides/mcp-registry-listing.md",
     ):
         content = (ROOT / rel).read_text(encoding="utf-8")

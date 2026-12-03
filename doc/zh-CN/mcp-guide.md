@@ -2,10 +2,11 @@
 
 [中文文档索引](README.md) | [English](../guides/mcp-guide.md)
 
-GCA `1.0.0` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP 2.0)** `stdio` 服务端
-（`gca serve --mcp`），零新增第三方依赖，可直接接入 **Antigravity**、**Claude Code**、
-**OpenAI Codex** 与 **Cursor**，让 AI 编程助手在写日报、周报、晋升材料和简历时直接调用
-确定性本地证据并自动拦截幻觉引用。
+GCA `1.1.0` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP 2.0)** `stdio` 服务端
+（`gca serve --mcp`），全部工具均输出 MCP `2025-03-26` 标准只读 `annotations`（`readOnlyHint: true`），
+零新增第三方依赖，可直接接入 **Antigravity**、**Claude Code**、**OpenAI Codex**、**Cursor**、
+**VS Code**、**Windsurf**、**Cline**、**Zed** 与 **Gemini CLI**，让 AI 编程助手在写日报、周报、
+晋升材料和简历时直接调用确定性本地证据并自动拦截幻觉引用。
 
 ## 为什么将 GCA 接入 AI 助手？
 
@@ -42,10 +43,9 @@ gca install-agent --target antigravity --workspace ./my-portfolio --apply
 gca install-agent --target cursor --workspace ./my-portfolio --command uvx --apply
 ```
 
-## 暴露的 12 个只读工具（全面兼容单仓与多仓）
+## 暴露的 13 个只读工具（全面兼容单仓与多仓）
 
-所有核心工具均支持自动识别普通单 Git 仓库或多仓 Portfolio 目录（缺省使用首个 `--workspace` 根目录），
-且 `person` 缺省时自动回落至本地 `git config user.email` 或唯一 Portfolio 身份：
+所有工具均输出标准 MCP `2025-03-26` 只读 `annotations`（`readOnlyHint: true`、`destructiveHint: false`、`idempotentHint: true`、`openWorldHint: false`），自动识别普通单 Git 仓库或多仓 Portfolio 目录（缺省使用首个 `--workspace` 根目录），且 `person` 缺省时自动回落至本地 `git config user.email` 或唯一 Portfolio 身份：
 
 | 工具名 | 用途 | 核心参数 |
 |---|---|---|
@@ -61,6 +61,7 @@ gca install-agent --target cursor --workspace ./my-portfolio --command uvx --app
 | `gca_generate_brag` | 生成单仓或多仓年度/季度 Brag Document 成果簿（合并 Git 证据与 `outcomes.yml`） | `portfolioDir?`, `targetDir?`, `person?`, `year?`, `quarter?`, `since?`, `until?`, `language?` |
 | `gca_generate_wrapped` | 生成反水分 Engineering Wrapped 工程画像（支持 `public`/`strict` 隐私与内联 SVG） | `portfolioDir?`, `targetDir?`, `person?`, `year?`, `quarter?`, `privacy?`, `theme?`, `includeSvg?`, `language?` |
 | `gca_generate_spotlight` | 生成开源发版工程聚焦（自动解析最近两 Tag、字母序零排名致谢、可选内联 SVG） | `targetDir?`, `sinceTag?`, `untilTag?`, `since?`, `until?`, `branch?`, `maxHighlights?`, `theme?`, `includeSvg?`, `language?` |
+| `gca_get_insights` | 输出纯观察的协同署名轨迹（`Co-authored-by`/AI）与模块级 Bus Factor / 知识孤岛（零排名、零邮箱） | `targetDir?`, `since?`, `until?`, `maxModules?`, `language?` |
 
 ## 内置 MCP Prompts 与只读 Resources（`0.8.0`）
 

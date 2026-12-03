@@ -8,7 +8,7 @@
 
 [English](README.md) | [在线交互式 HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [安装指南](doc/zh-CN/installation.md) | [MCP 2.0 指南](doc/zh-CN/mcp-guide.md) | [开源发版 Action](doc/zh-CN/github-actions-spotlight.md) | [版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 1.0.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
+![GCA 1.1.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
 
 **归开发者自己所有的本地 Git 记忆引擎与防幻觉只读 MCP Server** —— 绝不做管理层代码量监工大盘或提交排行榜。GCA 将可重复验证的 Git 确定性事实（`LANDED`/`RELEASED` vs `AUTHORED_ONLY`/`REVERTED`）与可选的大模型表达严格隔离，让你的周报、可公开分享的反水分工程画像卡片、年度 Brag 成果簿、简历与开源发版说明 100% 有据可查。
 
@@ -17,7 +17,7 @@ GCA **1.1.0** 在 `1.0.0` Production/Stable 基础上进一步带来原生 Git �
 - **10 秒零摩擦首跑（`gca recap --open`）**：在任意 Git 仓库内零配置执行 —— 自动读本地 `git config user.email`、自动增量索引 `.gca/`，严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY`，一键打开零外链交互式 HTML。
 - **反水分工程画像卡片（`gca wrapped` & `gca portfolio wrapped`）**：一键生成 `1200×630` 零外链 SVG 卡片（`dark`/`light` 双主题）、交互式 HTML 与 Markdown，展示真实月度交付节奏与高复杂度攻关（显式剔除未合入/回滚水分）；提供 `--privacy strict` 严格匿名模式，闭源/大厂内网工程师也能零顾虑公开分享。
 - **开箱即用开源发版聚焦（`gca spotlight` + 根目录 `action.yml`）**：5 行配置接入官方 Composite GitHub Action，自动对比最近两个 Release Tag，生成带 `EV-xxx` 溯源的里程碑摘要、SVG 卡片与离线 HTML，并**按字母序致谢贡献者（绝不排名）**。
-- **纯标准库只读 MCP 2.0 & 简历真伪审计官（`gca audit`、`gca serve --mcp`、`gca outcome`、`gca brag`）**：逐条审计现有简历/周报草稿（`gca audit --file resume.md --open`），暴露 **12 个受白名单沙箱保护的只读工具**（覆盖复盘、简历、逐条审计、成果簿、Brag、Wrapped 与 Spotlight）、4 个内置 Prompts、2 个脱敏 Resources，并提供 Claude Code（`integrations/claude-plugin/`）、Cursor（`integrations/cursor/`）与通用 Agent Skill（`integrations/agent-skill/`）开箱即用插件包 —— 零新增第三方依赖，不泄露源码 diff 与邮箱。
+- **纯标准库只读 MCP 2.0、声明审计与协作洞察（`gca audit`、`gca insights`、`gca serve --mcp`、`gca outcome`、`gca brag`）**：逐条审计现有简历/周报草稿（`gca audit --file resume.md --open`），零迁移输出纯观察的 `Co-authored-by`/AI 协同轨迹与模块 Bus Factor 知识孤岛（`gca insights --open`），暴露 **13 个带 MCP `2025-03-26` 只读 `annotations` 的白名单沙箱工具**（覆盖复盘、简历、逐条审计、成果簿、Brag、Wrapped、Spotlight 与协作洞察）、4 个内置 Prompts、2 个脱敏 Resources，并提供 Claude Code（`integrations/claude-plugin/`）、Cursor（`integrations/cursor/`）与通用 Agent Skill（`integrations/agent-skill/`）开箱即用插件包 —— 零新增第三方依赖，不泄露源码 diff 与邮箱。
 
 ![GCA 防幻觉简历与周报审计实况对比](doc/assets/claim-audit-demo.svg)
 
@@ -30,7 +30,7 @@ GCA **1.1.0** 在 `1.0.0` Production/Stable 基础上进一步带来原生 Git �
 
 ## 为什么选 GCA，而不是直接把 `git log` 丢给大模型？
 
-| 维度 | 直接用大模型读 `git log` | GCA (`1.0.0`) |
+| 维度 | 直接用大模型读 `git log` | GCA (`1.1.0`) |
 |---|---|---|
 | 已交付 vs 未合并分支 | 容易混为一谈 | 严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY` |
 | 回滚提交与合并噪音 | 易误算为已上线成果 | `REVERTED` 归入返工隔离；Patch-ID 自动去重 |
@@ -67,7 +67,10 @@ gca audit . --file resume.md --open
 # 一键生成开源发版工程聚焦与字母序贡献致谢（零排名，亦可直接通过 action.yml 集成 CI）
 gca spotlight . --open
 
-# 预览或一键写入 Antigravity / Codex / Claude / Cursor 的只读 MCP 2.0 配置
+# 一键观察协同署名轨迹（Co-authored-by / AI）与模块 Bus Factor 知识孤岛（纯观察、零迁移）
+gca insights . --open
+
+# 预览或一键写入 9 大主流 AI Coding Agent 的只读 MCP 2.0 配置
 gca install-agent --target antigravity --workspace .
 gca install-agent --target antigravity --workspace . --apply
 
@@ -77,7 +80,7 @@ python scripts/build_public_demo.py --output dist/public-demo --language zh-CN
 
 ## AI Coding Agent 原生插件与生态分发
 
-- **一键写入 MCP 2.0 配置**：`gca install-agent --target <antigravity|claude|codex|cursor> --workspace . --apply`
+- **一键写入 MCP 2.0 配置（9 客户端）**：`gca install-agent --target <antigravity|claude|codex|cursor|vscode|windsurf|cline|zed|gemini-cli> --workspace . --apply`
 - **Claude Code 原生插件包**：[`integrations/claude-plugin/`](integrations/claude-plugin/.claude-plugin/plugin.json)（内置 `.mcp.json` + `gca-memory` Skill）
 - **Cursor 防幻觉规则与 MCP 模板**：[`integrations/cursor/`](integrations/cursor/.cursor/rules/gca-anti-hallucination.mdc)
 - **跨平台 Agent Skill**：[`integrations/agent-skill/SKILL.md`](integrations/agent-skill/SKILL.md)
