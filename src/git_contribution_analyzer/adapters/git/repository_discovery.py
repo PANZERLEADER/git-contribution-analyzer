@@ -54,9 +54,38 @@ def detect_current_branch(repository: DiscoveredRepository) -> str:
             return preferred
     try:
         branch = _run_git(repository.root, "symbolic-ref", "--quiet", "--short", "HEAD")
+        if branch:
+            return branch
     except NotARepositoryError:
-        return "main"
-    return branch or "main"
+        pass
+    # Detached HEAD 时优先尝试 origin/HEAD, 再回退到首个自定义远端的 HEAD(如 upstream/HEAD)
+    for remote_ref in ("refs/remotes/origin/HEAD",):
+        try:
+            resolved = _run_git(repository.root, "symbolic-ref", "--quiet", "--short", remote_ref)
+            if "/" in resolved:
+                return resolved.split("/", 1)[1]
+        except NotARepositoryError:
+            continue
+    try:
+        remote_heads = _run_git(
+            repository.root,
+            "for-each-ref",
+            "--format=%(refname) %(symref)",
+            "refs/remotes",
+        )
+        for line in remote_heads.splitlines():
+            parts = line.split()
+            if (
+                len(parts) == 2
+                and parts[0].endswith("/HEAD")
+                and parts[1].startswith("refs/remotes/")
+            ):
+                remainder = parts[1].removeprefix("refs/remotes/")
+                if "/" in remainder:
+                    return remainder.split("/", 1)[1]
+    except NotARepositoryError:
+        pass
+    return "main"
 
 
 def git_version() -> str:

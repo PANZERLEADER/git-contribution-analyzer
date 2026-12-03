@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from git_contribution_analyzer.adapters.git.native_git import NativeGitHistory
 from git_contribution_analyzer.adapters.git.repository_discovery import discover_repository
 from git_contribution_analyzer.adapters.storage.sqlite.database import (
     check_database,
@@ -67,3 +68,15 @@ def get_status(path: Path) -> dict[str, Any]:
         ),
         "structural": structural,
     }
+
+
+def get_status_warnings(path: Path) -> list[str]:
+    """返回不破坏 status/v2.json data 契约的仓库健康告警(如浅克隆提醒)."""
+    repository = discover_repository(path)
+    warnings: list[str] = []
+    if NativeGitHistory(repository.root).is_shallow_repository():
+        warnings.append(
+            "Shallow Git clone detected; run 'git fetch --unshallow' for complete delivery "
+            "and release tag history."
+        )
+    return warnings

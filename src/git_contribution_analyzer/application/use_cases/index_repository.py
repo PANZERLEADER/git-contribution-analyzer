@@ -114,13 +114,33 @@ def index_repository(
         stats = store.stats()
         _update_metadata(layout, stats, git_refs, config.default_branch)
 
-    result = {
+    warnings: list[str] = []
+    if history.is_shallow_repository():
+        warnings.append(
+            "Shallow Git clone detected; run 'git fetch --unshallow' for complete delivery "
+            "and release tag history."
+        )
+    if history.skipped_non_commit_refs:
+        skipped_preview = ", ".join(history.skipped_non_commit_refs[:5])
+        suffix = (
+            f" (+{len(history.skipped_non_commit_refs) - 5} more)"
+            if len(history.skipped_non_commit_refs) > 5
+            else ""
+        )
+        warnings.append(
+            f"Skipped {len(history.skipped_non_commit_refs)} non-commit ref(s): "
+            f"{skipped_preview}{suffix}."
+        )
+
+    result: dict[str, Any] = {
         **stats,
         "newCommits": len(new_commits),
         "targetRef": f"refs/heads/{config.default_branch}",
         "indexStatus": "up-to-date",
         "structuralFacts": structural_stats,
     }
+    if warnings:
+        result["warnings"] = warnings
     active_progress.report(
         ProgressEvent(
             task_id=task_id,

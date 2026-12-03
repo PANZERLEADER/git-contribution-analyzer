@@ -27,8 +27,20 @@ def run_doctor(path: Path) -> dict[str, Any]:
     if layout.database.is_file():
         initialize_database(layout.database)
     database_healthy = check_database(layout.database)
+    history = NativeGitHistory(repository.root)
+    is_shallow = history.is_shallow_repository()
     checks = [
         {"name": "git", "healthy": bool(git_version()), "detail": git_version()},
+        {
+            "name": "history",
+            "healthy": not is_shallow,
+            "detail": (
+                "Shallow clone detected; run 'git fetch --unshallow' for complete delivery "
+                "and release tag history."
+                if is_shallow
+                else "Full Git history available"
+            ),
+        },
         {
             "name": "workspace",
             "healthy": (
@@ -52,7 +64,6 @@ def run_doctor(path: Path) -> dict[str, Any]:
             layout.database, str(repository.root)
         )
         structural = structural_store.status()
-        history = NativeGitHistory(repository.root)
         stale = int(structural["staleBaselines"])
         for baseline in structural_store.completed_baseline_refs():
             baseline_commit = baseline["baselineCommit"]

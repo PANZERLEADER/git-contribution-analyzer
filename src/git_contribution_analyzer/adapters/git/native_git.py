@@ -40,6 +40,27 @@ class NativeGitHistory:
     def __init__(self, repository_root: Path) -> None:
         self.repository_root = repository_root.resolve()
         self._mailmap_cache: dict[tuple[str, str], tuple[str, str, str, bool]] = {}
+        self._skipped_non_commit_refs: tuple[str, ...] = ()
+
+    @property
+    def skipped_non_commit_refs(self) -> tuple[str, ...]:
+        """最近一次 list_refs() 调用中被安全跳过的非 commit 引用(如指向 blob/tree 的 tag)."""
+        return self._skipped_non_commit_refs
+
+    def is_shallow_repository(self) -> bool:
+        """检测当前仓库是否为浅克隆(shallow clone), 浅克隆会截断完整历史与发布标签追踪."""
+        result = self._run("rev-parse", "--is-shallow-repository", check=False)
+        if result.returncode == 0:
+            return result.stdout.decode("ascii", errors="replace").strip().lower() == "true"
+        shallow_path = self._run("rev-parse", "--git-path", "shallow", check=False)
+        if shallow_path.returncode == 0:
+            raw_path = shallow_path.stdout.decode("utf-8", errors="replace").strip()
+            if raw_path:
+                candidate = Path(raw_path)
+                if not candidate.is_absolute():
+                    candidate = self.repository_root / candidate
+                return candidate.is_file()
+        return False
 
     def _run(
         self,
@@ -65,31 +86,37 @@ class NativeGitHistory:
     def list_refs(self) -> tuple[GitRef, ...]:
         ref_format = (
             "%(refname)%00%(objecttype)%00%(objectname)%00"
-            "%(*objecttype)%00%(*objectname)%1e"
+            "%(*objecttype)%00%(*objectname)%00%(symref)%1e"
         )
         raw = self._run(
             "for-each-ref",
             f"--format={ref_format}",
             "refs/heads",
-            "refs/remotes/origin",
+            "refs/remotes",
             "refs/tags",
         ).stdout
         refs: list[GitRef] = []
+        skipped: list[str] = []
         for record in raw.split(b"\x1e"):
             decoded = record.strip(b"\r\n").decode("utf-8", errors="replace")
             if not decoded:
                 continue
             fields = decoded.split("\x00")
-            if len(fields) != 5:
+            if len(fields) != 6:
                 raise WorkspaceError("Unexpected batched ref format")
-            name, object_type, object_hash, peeled_type, peeled_hash = fields
+            name, object_type, object_hash, peeled_type, peeled_hash, symref = fields
+            if symref:
+                # 跳过 refs/remotes/*/HEAD 等符号指针, 避免重复引入非独立分支引用
+                continue
             if object_type == "tag":
                 if peeled_type != "commit" or not peeled_hash:
-                    raise WorkspaceError(f"Tag does not resolve to a commit: {name}")
+                    skipped.append(name)
+                    continue
                 commit_hash = peeled_hash
             else:
                 if object_type != "commit" or not object_hash:
-                    raise WorkspaceError(f"Ref does not resolve to a commit: {name}")
+                    skipped.append(name)
+                    continue
                 commit_hash = object_hash
             if name.startswith("refs/tags/"):
                 ref_type = "TAG"
@@ -98,6 +125,7 @@ class NativeGitHistory:
             else:
                 ref_type = "HEAD"
             refs.append(GitRef(name=name, commit_hash=commit_hash, ref_type=ref_type))
+        self._skipped_non_commit_refs = tuple(skipped)
         return tuple(refs)
 
     def list_commit_hashes(self) -> tuple[str, ...]:

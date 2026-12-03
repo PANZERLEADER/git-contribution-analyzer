@@ -82,3 +82,72 @@ def test_should_resolve_reachability_and_release_tags_in_bulk(
     assert not any(command[:2] == ("merge-base", "--is-ancestor") for command in commands)
     assert not any(command[:2] == ("tag", "--contains") for command in commands)
     assert sum(command[0] == "rev-list" for command in commands) == 2
+
+
+def test_should_skip_non_commit_tags_and_discover_custom_remotes(tmp_path: Path) -> None:
+    upstream = tmp_path / "upstream"
+    upstream_builder = GitRepoBuilder.create(upstream)
+    upstream_commit = upstream_builder.commit_text("core.py", "print('ok')\n", "feat: core")
+    # 创建指向 blob 的轻量与附注标签, 模拟真实开源仓中的非 commit 标签
+    blob_hash = subprocess.run(
+        ["git", "-C", str(upstream), "hash-object", "-w", "core.py"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    upstream_builder.run("tag", "blob-lightweight", blob_hash)
+    upstream_builder.run("tag", "-a", "blob-annotated", "-m", "blob tag", blob_hash)
+
+    local = tmp_path / "local"
+    local_builder = GitRepoBuilder.create(local)
+    local_builder.commit_text("local.py", "x = 1\n", "feat: local")
+    local_builder.run("remote", "add", "upstream", str(upstream))
+    local_builder.run("fetch", "upstream", "--tags")
+
+    history = NativeGitHistory(local)
+    refs = history.list_refs()
+    refs_by_name = {git_ref.name: git_ref for git_ref in refs}
+
+    assert "refs/remotes/upstream/main" in refs_by_name
+    assert refs_by_name["refs/remotes/upstream/main"].ref_type == "REMOTE"
+    assert refs_by_name["refs/remotes/upstream/main"].commit_hash == upstream_commit
+    assert "refs/tags/blob-lightweight" not in refs_by_name
+    assert "refs/tags/blob-annotated" not in refs_by_name
+    assert set(history.skipped_non_commit_refs) == {
+        "refs/tags/blob-lightweight",
+        "refs/tags/blob-annotated",
+    }
+
+
+def test_should_detect_shallow_clone_in_history_and_doctor(tmp_path: Path) -> None:
+    from git_contribution_analyzer.application.use_cases.index_repository import index_repository
+    from git_contribution_analyzer.application.use_cases.init_project import init_project
+    from git_contribution_analyzer.application.use_cases.run_doctor import run_doctor
+
+    origin = tmp_path / "origin"
+    builder = GitRepoBuilder.create(origin)
+    builder.commit_text("a.txt", "1\n", "feat: first")
+    builder.commit_text("b.txt", "2\n", "feat: second")
+
+    shallow_repo = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "--depth", "1", origin.as_uri(), str(shallow_repo)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert NativeGitHistory(origin).is_shallow_repository() is False
+    assert NativeGitHistory(shallow_repo).is_shallow_repository() is True
+
+    init_project(shallow_repo)
+    index_result = index_repository(shallow_repo, full_rebuild=True)
+    assert any("Shallow Git clone" in item for item in index_result.get("warnings", []))
+
+    doctor_result = run_doctor(shallow_repo)
+    history_check = next(
+        item for item in doctor_result["checks"] if item["name"] == "history"
+    )
+    assert history_check["healthy"] is False
+    assert "unshallow" in history_check["detail"]
+    assert doctor_result["healthy"] is False
