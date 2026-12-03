@@ -3,7 +3,12 @@ from __future__ import annotations
 from typing import Any
 
 
-def render_audit_markdown(report: dict[str, Any], *, language: str = "zh-CN") -> str:
+def render_audit_markdown(
+    report: dict[str, Any],
+    *,
+    language: str = "zh-CN",
+    revisions: list[dict[str, Any]] | None = None,
+) -> str:
     """将 CLAIM_AUDIT 报告渲染为中英双语红绿灯防幻觉审计报告."""
     is_zh = language.lower().startswith("zh")
     scope = report.get("scope") or {}
@@ -66,6 +71,27 @@ def render_audit_markdown(report: dict[str, Any], *, language: str = "zh-CN") ->
                 lines.append(
                     f"    - {'建议' if is_zh else 'Fix'}: {finding['suggestion']}"
                 )
+
+    if revisions:
+        lines.extend(
+            [
+                "",
+                "## 合规修订建议草稿" if is_zh else "## Safe Revision Suggestions",
+                "",
+            ]
+        )
+        for rev in revisions:
+            lines.append(
+                f"- **L{int(rev.get('lineNumber', 0))}** (`{rev.get('status', '')}`)"
+            )
+            lines.append(
+                f"  - {'原文' if is_zh else 'Original'}: {rev.get('original', '')}"
+            )
+            lines.append(
+                f"  - {'建议改写' if is_zh else 'Suggested'}: {rev.get('suggested', '')}"
+            )
+            for note in rev.get("notes", []):
+                lines.append(f"  - {'说明' if is_zh else 'Note'}: {note}")
 
     warnings = report.get("warnings") or []
     if warnings:

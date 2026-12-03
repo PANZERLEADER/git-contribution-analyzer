@@ -26,7 +26,10 @@ from git_contribution_analyzer.application.use_cases.init_project import init_pr
 from git_contribution_analyzer.domain.errors import GcaError
 from git_contribution_analyzer.domain.models.analysis import AnalysisFilters
 from git_contribution_analyzer.domain.models.claim_audit import ClaimAuditEvidenceRecord
-from git_contribution_analyzer.domain.services.claim_audit_rules import audit_markdown_claims
+from git_contribution_analyzer.domain.services.claim_audit_rules import (
+    audit_markdown_claims,
+    build_safe_revision_suggestions,
+)
 
 
 def _collect_repo_evidence_records(
@@ -111,6 +114,8 @@ def audit_claims(
     person_selector: str | None = None,
     outcomes_file: Path | None = None,
     auto_sync: bool = False,
+    include_suggestions: bool = False,
+    language: str = "zh-CN",
 ) -> dict[str, Any]:
     """对简历/周报/述职草稿执行确定性防幻觉审计(自动兼容单仓与多仓 Portfolio)."""
     target = path.expanduser().resolve()
@@ -174,4 +179,11 @@ def audit_claims(
         outcome_evidence_map=outcome_ev_map,
         warnings=warnings,
     )
-    return {"report": report.to_schema_dict()}
+    report_dict = report.to_schema_dict()
+    result: dict[str, Any] = {"report": report_dict}
+    if include_suggestions:
+        result["revisions"] = build_safe_revision_suggestions(
+            report_dict,
+            language=language,
+        )
+    return result

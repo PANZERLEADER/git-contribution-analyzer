@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final
 
 from git_contribution_analyzer.domain.models.claim_audit import (
     AuditedClaimItem,
@@ -313,3 +313,95 @@ def audit_markdown_claims(
         disclaimers=DEFAULT_AUDIT_DISCLAIMERS,
         warnings=tuple(warnings),
     )
+
+
+_ZH_LED_RE = re.compile(r"(?:主导|牵头|负责整体|统筹架构|总体负责)")
+_EN_LED_RE = re.compile(
+    r"\b(led|spearheaded|architected|directed|owned\s+end-to-end)\b",
+    re.IGNORECASE,
+)
+
+
+def build_safe_revision_suggestions(
+    report: dict[str, Any],
+    *,
+    language: str = "zh-CN",
+) -> list[dict[str, Any]]:
+    """为审计未通过/有警告的声明纯确定性生成合规改写建议草稿(严守声明上限与证据链)."""
+    is_zh = language.lower().startswith("zh")
+    suggestions: list[dict[str, Any]] = []
+    for claim in report.get("claims", []):
+        if not isinstance(claim, dict):
+            continue
+        status = str(claim.get("status") or "")
+        if status == "VERIFIED":
+            continue
+        original = str(claim.get("text") or "")
+        findings = [item for item in claim.get("findings", []) if isinstance(item, dict)]
+        codes = {str(item.get("code") or "") for item in findings}
+        revised = original
+        actions: list[str] = []
+
+        if "OVERCLAIMED_LEADERSHIP" in codes:
+            if _ZH_LED_RE.search(revised):
+                revised = _ZH_LED_RE.sub("参与并实现", revised)
+            elif _EN_LED_RE.search(revised):
+                revised = _EN_LED_RE.sub("implemented", revised)
+            actions.append(
+                "已将越级主导措辞(LED)降级为实现/参与(IMPLEMENTED/CONTRIBUTED)"
+                if is_zh
+                else "Downgraded LED-level wording to IMPLEMENTED/CONTRIBUTED"
+            )
+
+        if "UNVERIFIED_METRIC" in codes:
+            revised = _METRIC_RE.sub(
+                "[待补充已核验指标 OUT-xxx]" if is_zh else "[VERIFIED_METRIC_OUT-xxx]",
+                revised,
+            )
+            actions.append(
+                "已移除无佐证量化数字, 请通过 `gca outcome add` 绑定 OUT-xxx 后再填写"
+                if is_zh
+                else "Replaced unbacked metric; bind via `gca outcome add` (OUT-xxx) before citing"
+            )
+
+        if "UNMERGED_EVIDENCE" in codes or "REVERTED_EVIDENCE" in codes:
+            prefix = (
+                "[待合入/已回滚, 建议移出已交付成果] "
+                if is_zh
+                else "[UNMERGED/REVERTED - remove from shipped claims] "
+            )
+            revised = prefix + revised
+            actions.append(
+                "涉及未合入或已回滚提交, 不应作为已上线成果写入简历"
+                if is_zh
+                else "References unmerged or reverted commits; exclude from shipped claims"
+            )
+
+        if "MISSING_EVIDENCE_CITATION" in codes:
+            suffix = " [EV-xxx]"
+            if suffix.strip() not in revised:
+                revised = revised.rstrip() + suffix
+            actions.append(
+                "请补充真实已落地的 EV-xxx 或 <repoKey>:EV-xxx 证据编号"
+                if is_zh
+                else "Attach a deterministic EV-xxx or <repoKey>:EV-xxx citation"
+            )
+
+        if not actions:
+            actions.append(
+                "请核对并替换为本地 GCA 索引中真实存在的证据或成果编号"
+                if is_zh
+                else "Verify and replace with real evidence/outcome IDs from local GCA runs"
+            )
+
+        suggestions.append(
+            {
+                "lineNumber": int(claim.get("lineNumber", 0)),
+                "status": status,
+                "original": original,
+                "suggested": revised,
+                "appliedRules": sorted(codes),
+                "notes": actions,
+            }
+        )
+    return suggestions
