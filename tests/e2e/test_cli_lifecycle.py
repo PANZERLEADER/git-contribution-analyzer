@@ -32,10 +32,10 @@ def test_should_show_help_and_version() -> None:
     locked_project = next(
         package for package in lock["package"] if package["name"] == "git-contribution-analyzer"
     )
-    assert version_result.stdout.strip() == "1.1.0"
-    assert metadata["project"]["version"] == "1.1.0"
-    assert locked_project["version"] == "1.1.0"
-    assert __version__ == "1.1.0"
+    assert version_result.stdout.strip() == "1.2.0"
+    assert metadata["project"]["version"] == "1.2.0"
+    assert locked_project["version"] == "1.2.0"
+    assert __version__ == "1.2.0"
 
 
 def test_should_reject_init_when_path_is_not_repository(tmp_path: Path) -> None:
@@ -132,9 +132,11 @@ def test_should_list_and_test_mock_provider(git_repo: Path) -> None:
         "mock",
         "openai-compatible",
         "anthropic",
+        "gemini",
         "ollama",
         "codex-cli",
         "claude-cli",
+        "gemini-cli",
     }
     assert tested.exit_code == 0
     assert json.loads(tested.stdout)["data"] == {

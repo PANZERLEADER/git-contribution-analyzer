@@ -10,12 +10,29 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from git_contribution_analyzer import __version__
+from git_contribution_analyzer.adapters.gui.controller_experience import (
+    run_add_outcome,
+    run_audit_claims,
+    run_generate_brag,
+    run_generate_recap,
+    run_generate_spotlight,
+    run_generate_wrapped,
+    run_refresh_outcomes,
+    run_remove_outcome,
+)
 from git_contribution_analyzer.adapters.gui.controller_helpers import (
     flatten_periods,
     flatten_work_items,
     format_portfolio_summary_text,
     optional_text,
     split_values,
+)
+from git_contribution_analyzer.adapters.gui.controller_portfolio import (
+    run_assess_portfolio,
+    run_generate_portfolio_resume,
+    run_open_portfolio,
+    run_sync_portfolio,
+    run_verify_portfolio,
 )
 from git_contribution_analyzer.adapters.gui.i18n import (
     normalize_ui_language,
@@ -25,10 +42,6 @@ from git_contribution_analyzer.adapters.gui.i18n import (
 from git_contribution_analyzer.adapters.gui.models.base_table import Column, DictTableModel
 from git_contribution_analyzer.adapters.gui.settings import GuiSettings
 from git_contribution_analyzer.adapters.gui.task_runner import RepositoryTaskRunner
-from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
-from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
-    render_portfolio_resume_markdown,
-)
 from git_contribution_analyzer.application.dto.gui import (
     AssessmentRequest,
     ExportRequest,
@@ -765,158 +778,23 @@ class GuiController(QObject):
 
     @Slot("QVariantMap")
     def generateRecap(self, values: dict[str, Any]) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-        person = self._optional_text(values.get("person"))
-        window = self._optional_text(values.get("window")) or "7d"
-        language = str(values.get("language", "zh-CN"))
-        export_html = bool(values.get("exportHtml", False))
-        open_html = bool(values.get("openHtml", False))
-
-        def on_success(result: dict[str, Any]) -> None:
-            self._recap_markdown = str(result.get("markdown") or "")
-            html_path = str(result.get("htmlPath") or "")
-            self._last_html_report_path = html_path
-            self.recapChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit(
-                f"Recap ready ({html_path})" if html_path else "Recap generated"
-            )
-
-        self._submit(
-            path,
-            "recap",
-            False,
-            lambda reporter, token: self._facade.generate_recap(
-                path,
-                person_selector=person,
-                window=window,
-                language=language,
-                export_html=export_html or open_html,
-                progress=reporter,
-                cancellation=token,
-            ),
-            on_success,
-        )
+        run_generate_recap(self, values)
 
     @Slot("QVariantMap")
     def generateBrag(self, values: dict[str, Any]) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-        person = self._optional_text(values.get("person"))
-        year_text = self._optional_text(values.get("year"))
-        year = int(year_text) if year_text and year_text.isdigit() else None
-        quarter = self._optional_text(values.get("quarter"))
-        language = str(values.get("language", "zh-CN"))
-        export_html = bool(values.get("exportHtml", False))
-        open_html = bool(values.get("openHtml", False))
-
-        def on_success(result: dict[str, Any]) -> None:
-            self._recap_markdown = str(result.get("markdown") or "")
-            html_path = str(result.get("htmlPath") or "")
-            self._last_html_report_path = html_path
-            self.recapChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit(
-                f"Brag document ready ({html_path})"
-                if html_path
-                else "Brag document generated"
-            )
-
-        self._submit(
-            path,
-            "brag",
-            False,
-            lambda reporter, token: self._facade.generate_brag(
-                path,
-                person_selector=person,
-                year=year,
-                quarter=quarter,
-                language=language,
-                export_html=export_html or open_html,
-                progress=reporter,
-                cancellation=token,
-            ),
-            on_success,
-        )
+        run_generate_brag(self, values)
 
     @Slot()
     def refreshOutcomes(self) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-
-        def on_success(result: dict[str, Any]) -> None:
-            rows = [
-                {
-                    **item,
-                    "evidenceSummary": ", ".join(item.get("evidenceIds", [])),
-                }
-                for item in result.get("outcomes", [])
-            ]
-            self._outcomes_model.set_rows(rows)
-            self.outcomesChanged.emit()
-
-        self._submit(
-            path,
-            "list_outcomes",
-            False,
-            lambda reporter, token: self._facade.list_outcomes(path),
-            on_success,
-        )
+        run_refresh_outcomes(self)
 
     @Slot("QVariantMap")
     def addOutcome(self, values: dict[str, Any]) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-        evidence_ids = self._split_values(str(values.get("evidenceIds", "")))
-        tags = self._split_values(str(values.get("tags", "")))
-        verify_ev = bool(values.get("verifyEvidence", True))
-
-        def on_success(result: dict[str, Any]) -> None:
-            added_id = str((result.get("outcome") or {}).get("id") or "")
-            self.notification.emit(f"Saved outcome {added_id}")
-            self.refreshOutcomes()
-
-        self._submit(
-            path,
-            "add_outcome",
-            True,
-            lambda reporter, token: self._facade.add_outcome(
-                path,
-                text=str(values.get("text", "")),
-                source=str(values.get("source", "")),
-                verified_by=str(values.get("verifiedBy", "")),
-                verified_at=self._optional_text(values.get("verifiedAt")),
-                evidence_ids=evidence_ids,
-                tags=tags,
-                verify_evidence=verify_ev,
-            ),
-            on_success,
-        )
+        run_add_outcome(self, values)
 
     @Slot(str)
     def removeOutcome(self, outcome_id: str) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-
-        def on_success(result: dict[str, Any]) -> None:
-            self.notification.emit(f"Removed outcome {result.get('removedId', '')}")
-            self.refreshOutcomes()
-
-        self._submit(
-            path,
-            "remove_outcome",
-            True,
-            lambda reporter, token: self._facade.remove_outcome(path, outcome_id.strip()),
-            on_success,
-        )
+        run_remove_outcome(self, outcome_id)
 
     @Slot(str)
     def openLocalReport(self, file_path: str) -> None:
@@ -929,149 +807,15 @@ class GuiController(QObject):
 
     @Slot("QVariantMap")
     def auditClaims(self, values: dict[str, Any]) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-        markdown_text = str(values.get("markdownText", ""))
-        person = self._optional_text(values.get("person"))
-        language = str(values.get("language", "zh-CN"))
-        export_html = bool(values.get("exportHtml", False))
-        open_html = bool(values.get("openHtml", False))
-
-        def on_success(result: dict[str, Any]) -> None:
-            report = result.get("report") or {}
-            summary = report.get("summary") or {}
-            self._audit_passed = bool(result.get("ok", False))
-            self._audit_markdown = str(result.get("markdown") or "")
-            total = int(summary.get("totalClaims", 0))
-            failed = int(summary.get("failedClaims", 0))
-            warned = int(summary.get("warningClaims", 0))
-            self._audit_summary = (
-                f"PASS · {total} claims ({warned} warnings)"
-                if self._audit_passed
-                else f"ISSUES FOUND · {failed} failed / {warned} warnings ({total} claims)"
-            )
-            html_path = str(result.get("htmlPath") or "")
-            self._last_audit_html_path = html_path
-            self.auditChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit(
-                "Claim audit passed" if self._audit_passed else "Claim audit found issues"
-            )
-
-        self._submit(
-            path,
-            "audit_claims",
-            False,
-            lambda reporter, token: self._facade.audit_claims(
-                path,
-                markdown_text=markdown_text,
-                person_selector=person,
-                language=language,
-                export_html=export_html or open_html,
-            ),
-            on_success,
-        )
+        run_audit_claims(self, values)
 
     @Slot("QVariantMap")
     def generateWrapped(self, values: dict[str, Any]) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-        person = self._optional_text(values.get("person"))
-        year_text = self._optional_text(values.get("year"))
-        year = int(year_text) if year_text and year_text.isdigit() else None
-        quarter = self._optional_text(values.get("quarter"))
-        privacy = self._optional_text(values.get("privacy")) or "public"
-        theme = self._optional_text(values.get("theme")) or "dark"
-        language = str(values.get("language", "zh-CN"))
-        export_html = bool(values.get("exportHtml", False))
-        export_svg = bool(values.get("exportSvg", True))
-        open_html = bool(values.get("openHtml", False))
-
-        def on_success(result: dict[str, Any]) -> None:
-            self._shareable_markdown = str(result.get("markdown") or "")
-            html_path = str(result.get("htmlPath") or "")
-            svg_path = str(result.get("svgPath") or "")
-            self._last_shareable_html_path = html_path
-            self._last_svg_report_path = svg_path
-            self.shareablesChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit(
-                f"Wrapped ready ({svg_path or html_path})"
-                if (svg_path or html_path)
-                else "Wrapped generated"
-            )
-
-        self._submit(
-            path,
-            "wrapped",
-            False,
-            lambda reporter, token: self._facade.generate_wrapped(
-                path,
-                person_selector=person,
-                year=year,
-                quarter=quarter,
-                privacy_mode=privacy,
-                theme=theme,
-                language=language,
-                export_html=export_html or open_html,
-                export_svg=export_svg,
-                progress=reporter,
-                cancellation=token,
-            ),
-            on_success,
-        )
+        run_generate_wrapped(self, values)
 
     @Slot("QVariantMap")
     def generateSpotlight(self, values: dict[str, Any]) -> None:
-        path = self._require_repository()
-        if path is None:
-            return
-        since_tag = self._optional_text(values.get("sinceTag"))
-        until_tag = self._optional_text(values.get("untilTag"))
-        branch = self._optional_text(values.get("branch"))
-        theme = self._optional_text(values.get("theme")) or "dark"
-        language = str(values.get("language", "zh-CN"))
-        export_html = bool(values.get("exportHtml", False))
-        export_svg = bool(values.get("exportSvg", True))
-        open_html = bool(values.get("openHtml", False))
-
-        def on_success(result: dict[str, Any]) -> None:
-            self._shareable_markdown = str(result.get("markdown") or "")
-            html_path = str(result.get("htmlPath") or "")
-            svg_path = str(result.get("svgPath") or "")
-            self._last_shareable_html_path = html_path
-            self._last_svg_report_path = svg_path
-            self.shareablesChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit(
-                f"Spotlight ready ({svg_path or html_path})"
-                if (svg_path or html_path)
-                else "Spotlight generated"
-            )
-
-        self._submit(
-            path,
-            "spotlight",
-            False,
-            lambda reporter, token: self._facade.generate_spotlight(
-                path,
-                since_tag=since_tag,
-                until_tag=until_tag,
-                branch=branch,
-                theme=theme,
-                language=language,
-                export_html=export_html or open_html,
-                export_svg=export_svg,
-                progress=reporter,
-                cancellation=token,
-            ),
-            on_success,
-        )
+        run_generate_spotlight(self, values)
 
     @Slot()
     def testProvider(self) -> None:
@@ -1088,184 +832,23 @@ class GuiController(QObject):
 
     @Slot(str)
     def openPortfolio(self, value: str) -> None:
-        path = self._path_from_value(value)
-        self._clear_error()
-
-        def on_success(status: dict[str, Any]) -> None:
-            self._portfolio_path = str(path.expanduser().resolve())
-            self._portfolio_status = dict(status)
-            repos = status.get("repositories") or []
-            self._portfolio_repos_model.set_rows(
-                [dict(item) for item in repos if isinstance(item, dict)]
-            )
-            self._portfolio_output = json.dumps(status, ensure_ascii=False, indent=2)
-            self._settings.remember_portfolio(path)
-            self.portfolioChanged.emit()
-            self.recentChanged.emit()
-            self.notification.emit(f"Opened portfolio: {self.portfolioName}")
-
-        self._submit(
-            path,
-            "portfolio_status",
-            False,
-            lambda reporter, token: self._facade.portfolio_status(path),
-            on_success,
-        )
+        run_open_portfolio(self, value)
 
     @Slot(bool, int)
     def syncPortfolio(self, full_rebuild: bool = False, concurrency: int = 2) -> None:
-        path = self._require_portfolio()
-        if path is None:
-            return
-
-        def task(reporter: ProgressReporter, token: CancellationToken) -> dict[str, Any]:
-            sync_result = self._facade.portfolio_sync(
-                path,
-                full_rebuild=full_rebuild,
-                concurrency=max(1, int(concurrency)),
-                progress=reporter,
-                cancellation=token,
-            )
-            status = self._facade.portfolio_status(path)
-            return {"sync": sync_result, "status": status}
-
-        def on_success(payload: dict[str, Any]) -> None:
-            status = payload.get("status")
-            if isinstance(status, dict):
-                self._portfolio_status = status
-                repos = status.get("repositories") or []
-                self._portfolio_repos_model.set_rows(
-                    [dict(item) for item in repos if isinstance(item, dict)]
-                )
-            self._portfolio_output = json.dumps(payload.get("sync"), ensure_ascii=False, indent=2)
-            self.portfolioChanged.emit()
-            self.notification.emit("Portfolio sync completed")
-
-        self._submit(path, "portfolio_sync", True, task, on_success)
+        run_sync_portfolio(self, full_rebuild, concurrency)
 
     @Slot("QVariantMap")
     def assessPortfolio(self, values: dict[str, Any]) -> None:
-        path = self._require_portfolio()
-        if path is None:
-            return
-        person = self._optional_text(values.get("person"))
-        if not person:
-            self._error_message = "Enter a person name or email for portfolio assessment"
-            self.errorChanged.emit()
-            return
-        refresh = bool(values.get("refresh", False))
-        language = self._optional_text(values.get("language")) or resolve_effective_ui_language(
-            self._ui_language
-        )
-        open_html = bool(values.get("openHtml", False))
-
-        def task(reporter: ProgressReporter, token: CancellationToken) -> dict[str, Any]:
-            envelope = self._facade.portfolio_assess(
-                path,
-                person_selector=person,
-                refresh=refresh,
-                progress=reporter,
-                cancellation=token,
-            )
-            report = envelope.get("report", envelope)
-            reports_dir = path / ".gca-portfolio" / "reports"
-            reports_dir.mkdir(parents=True, exist_ok=True)
-            html_file = reports_dir / "gui-portfolio-summary.html"
-            html_file.write_text(
-                render_html_report(report, language=language),
-                encoding="utf-8",
-                newline="\n",
-            )
-            return {"report": report, "htmlPath": str(html_file)}
-
-        def on_success(payload: dict[str, Any]) -> None:
-            report = payload["report"]
-            html_path = str(payload.get("htmlPath") or "")
-            self._last_portfolio_html_path = html_path
-            self._portfolio_output = json.dumps(report, ensure_ascii=False, indent=2)
-            self.portfolioChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit("Portfolio assessment completed")
-
-        self._submit(path, "portfolio_assess", False, task, on_success)
+        run_assess_portfolio(self, values)
 
     @Slot("QVariantMap")
     def generatePortfolioResume(self, values: dict[str, Any]) -> None:
-        path = self._require_portfolio()
-        if path is None:
-            return
-        person = self._optional_text(values.get("person"))
-        if not person:
-            self._error_message = "Enter a person name or email for portfolio resume"
-            self.errorChanged.emit()
-            return
-        target_role = self._optional_text(values.get("targetRole")) or ""
-        language = self._optional_text(values.get("language")) or resolve_effective_ui_language(
-            self._ui_language
-        )
-        style = self._optional_text(values.get("style")) or "star"
-        open_html = bool(values.get("openHtml", False))
-
-        def task(reporter: ProgressReporter, token: CancellationToken) -> dict[str, Any]:
-            envelope = self._facade.portfolio_resume(
-                path,
-                person_selector=person,
-                target_role=target_role,
-                language=language,
-                style=style,
-                progress=reporter,
-                cancellation=token,
-            )
-            report = envelope.get("report", envelope)
-            markdown = render_portfolio_resume_markdown(report)
-            reports_dir = path / ".gca-portfolio" / "reports"
-            reports_dir.mkdir(parents=True, exist_ok=True)
-            html_file = reports_dir / "gui-portfolio-resume.html"
-            html_file.write_text(
-                render_html_report(report, language=language),
-                encoding="utf-8",
-                newline="\n",
-            )
-            return {"report": report, "markdown": markdown, "htmlPath": str(html_file)}
-
-        def on_success(payload: dict[str, Any]) -> None:
-            html_path = str(payload.get("htmlPath") or "")
-            self._last_portfolio_html_path = html_path
-            self._portfolio_output = str(payload.get("markdown") or "")
-            self.portfolioChanged.emit()
-            if open_html and html_path:
-                webbrowser.open(Path(html_path).resolve().as_uri())
-            self.notification.emit("Portfolio resume generated")
-
-        self._submit(path, "portfolio_resume", False, task, on_success)
+        run_generate_portfolio_resume(self, values)
 
     @Slot("QVariantMap")
     def verifyPortfolio(self, values: dict[str, Any]) -> None:
-        path = self._require_portfolio()
-        if path is None:
-            return
-        run_id = self._optional_text(values.get("runId")) or "latest"
-        resume_file = self._optional_text(values.get("resumeFile"))
-        resume_path = self._path_from_value(resume_file) if resume_file else None
-
-        def on_success(result: dict[str, Any]) -> None:
-            self._portfolio_output = json.dumps(result, ensure_ascii=False, indent=2)
-            self.portfolioChanged.emit()
-            status_word = "passed" if result.get("ok") else "found issues"
-            self.notification.emit(f"Portfolio verification {status_word}")
-
-        self._submit(
-            path,
-            "portfolio_verify",
-            False,
-            lambda reporter, token: self._facade.portfolio_verify(
-                path,
-                run_id=run_id,
-                resume_markdown_path=resume_path,
-            ),
-            on_success,
-        )
+        run_verify_portfolio(self, values)
 
     def _require_portfolio(self) -> Path | None:
         if not self._portfolio_path:
