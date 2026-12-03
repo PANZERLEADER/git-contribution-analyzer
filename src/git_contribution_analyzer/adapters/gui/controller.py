@@ -10,9 +10,25 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
 from git_contribution_analyzer import __version__
+from git_contribution_analyzer.adapters.gui.controller_helpers import (
+    flatten_periods,
+    flatten_work_items,
+    format_portfolio_summary_text,
+    optional_text,
+    split_values,
+)
+from git_contribution_analyzer.adapters.gui.i18n import (
+    normalize_ui_language,
+    resolve_effective_ui_language,
+    translate_ui,
+)
 from git_contribution_analyzer.adapters.gui.models.base_table import Column, DictTableModel
 from git_contribution_analyzer.adapters.gui.settings import GuiSettings
 from git_contribution_analyzer.adapters.gui.task_runner import RepositoryTaskRunner
+from git_contribution_analyzer.adapters.reporting.html_report import render_html_report
+from git_contribution_analyzer.adapters.reporting.portfolio_markdown import (
+    render_portfolio_resume_markdown,
+)
 from git_contribution_analyzer.application.dto.gui import (
     AssessmentRequest,
     ExportRequest,
@@ -40,6 +56,8 @@ class GuiController(QObject):
     outcomesChanged = Signal()
     auditChanged = Signal()
     shareablesChanged = Signal()
+    portfolioChanged = Signal()
+    languageChanged = Signal()
     recentChanged = Signal()
     notification = Signal(str)
 
@@ -74,6 +92,11 @@ class GuiController(QObject):
         self._shareable_markdown = ""
         self._last_shareable_html_path = ""
         self._last_svg_report_path = ""
+        self._ui_language = self._settings.language()
+        self._portfolio_path = ""
+        self._portfolio_status: dict[str, Any] = {}
+        self._portfolio_output = ""
+        self._last_portfolio_html_path = ""
         self._callbacks: dict[str, SuccessCallback] = {}
 
         self._people_model = DictTableModel(
@@ -149,6 +172,14 @@ class GuiController(QObject):
                 Column("verifiedBy", "Verified by"),
                 Column("verifiedAt", "Date"),
                 Column("evidenceSummary", "Evidence"),
+            )
+        )
+        self._portfolio_repos_model = DictTableModel(
+            columns=(
+                Column("repoKey", "Repo Key"),
+                Column("group", "Group"),
+                Column("workspaceInitialized", "Initialized"),
+                Column("indexedCommits", "Commits"),
             )
         )
 
@@ -321,6 +352,64 @@ class GuiController(QObject):
     @Property(str, notify=shareablesChanged)
     def lastSvgReportPath(self) -> str:
         return self._last_svg_report_path
+
+    @Property(str, notify=languageChanged)
+    def uiLanguage(self) -> str:
+        return self._ui_language
+
+    @Property(str, notify=languageChanged)
+    def effectiveUiLanguage(self) -> str:
+        return resolve_effective_ui_language(self._ui_language)
+
+    @Property(str, notify=portfolioChanged)
+    def portfolioPath(self) -> str:
+        return self._portfolio_path
+
+    @Property(str, notify=portfolioChanged)
+    def portfolioName(self) -> str:
+        if not self._portfolio_path:
+            return ""
+        return str(
+            self._portfolio_status.get("portfolioName")
+            or self._portfolio_status.get("name")
+            or Path(self._portfolio_path).name
+        )
+
+    @Property(str, notify=portfolioChanged)
+    def portfolioSummary(self) -> str:
+        if not self._portfolio_status:
+            return ""
+        return format_portfolio_summary_text(self._portfolio_status)
+
+    @Property(str, notify=portfolioChanged)
+    def portfolioOutput(self) -> str:
+        return self._portfolio_output
+
+    @Property(str, notify=portfolioChanged)
+    def lastPortfolioHtmlPath(self) -> str:
+        return self._last_portfolio_html_path
+
+    @Property(list, notify=recentChanged)
+    def recentPortfolios(self) -> list[str]:
+        return self._settings.recent_portfolios()
+
+    @Property(QObject, constant=True)
+    def portfolioReposModel(self) -> QObject:
+        return self._portfolio_repos_model
+
+    @Slot(str, str, result=str)
+    def translate(self, text: str, language: str = "") -> str:
+        target = language or resolve_effective_ui_language(self._ui_language)
+        return translate_ui(text, target)
+
+    @Slot(str)
+    def setUiLanguage(self, language: str) -> None:
+        normalized = normalize_ui_language(language)
+        self._settings.set_language(normalized)
+        self._ui_language = normalized
+        self.languageChanged.emit()
+        effective = resolve_effective_ui_language(self._ui_language)
+        self.notification.emit(f"Language updated: {effective}")
 
     @Slot(str)
     def openRepository(self, value: str) -> None:
@@ -998,6 +1087,195 @@ class GuiController(QObject):
         )
 
     @Slot(str)
+    def openPortfolio(self, value: str) -> None:
+        path = self._path_from_value(value)
+        self._clear_error()
+
+        def on_success(status: dict[str, Any]) -> None:
+            self._portfolio_path = str(path.expanduser().resolve())
+            self._portfolio_status = dict(status)
+            repos = status.get("repositories") or []
+            self._portfolio_repos_model.set_rows(
+                [dict(item) for item in repos if isinstance(item, dict)]
+            )
+            self._portfolio_output = json.dumps(status, ensure_ascii=False, indent=2)
+            self._settings.remember_portfolio(path)
+            self.portfolioChanged.emit()
+            self.recentChanged.emit()
+            self.notification.emit(f"Opened portfolio: {self.portfolioName}")
+
+        self._submit(
+            path,
+            "portfolio_status",
+            False,
+            lambda reporter, token: self._facade.portfolio_status(path),
+            on_success,
+        )
+
+    @Slot(bool, int)
+    def syncPortfolio(self, full_rebuild: bool = False, concurrency: int = 2) -> None:
+        path = self._require_portfolio()
+        if path is None:
+            return
+
+        def task(reporter: ProgressReporter, token: CancellationToken) -> dict[str, Any]:
+            sync_result = self._facade.portfolio_sync(
+                path,
+                full_rebuild=full_rebuild,
+                concurrency=max(1, int(concurrency)),
+                progress=reporter,
+                cancellation=token,
+            )
+            status = self._facade.portfolio_status(path)
+            return {"sync": sync_result, "status": status}
+
+        def on_success(payload: dict[str, Any]) -> None:
+            status = payload.get("status")
+            if isinstance(status, dict):
+                self._portfolio_status = status
+                repos = status.get("repositories") or []
+                self._portfolio_repos_model.set_rows(
+                    [dict(item) for item in repos if isinstance(item, dict)]
+                )
+            self._portfolio_output = json.dumps(payload.get("sync"), ensure_ascii=False, indent=2)
+            self.portfolioChanged.emit()
+            self.notification.emit("Portfolio sync completed")
+
+        self._submit(path, "portfolio_sync", True, task, on_success)
+
+    @Slot("QVariantMap")
+    def assessPortfolio(self, values: dict[str, Any]) -> None:
+        path = self._require_portfolio()
+        if path is None:
+            return
+        person = self._optional_text(values.get("person"))
+        if not person:
+            self._error_message = "Enter a person name or email for portfolio assessment"
+            self.errorChanged.emit()
+            return
+        refresh = bool(values.get("refresh", False))
+        language = self._optional_text(values.get("language")) or resolve_effective_ui_language(
+            self._ui_language
+        )
+        open_html = bool(values.get("openHtml", False))
+
+        def task(reporter: ProgressReporter, token: CancellationToken) -> dict[str, Any]:
+            envelope = self._facade.portfolio_assess(
+                path,
+                person_selector=person,
+                refresh=refresh,
+                progress=reporter,
+                cancellation=token,
+            )
+            report = envelope.get("report", envelope)
+            reports_dir = path / ".gca-portfolio" / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            html_file = reports_dir / "gui-portfolio-summary.html"
+            html_file.write_text(
+                render_html_report(report, language=language),
+                encoding="utf-8",
+                newline="\n",
+            )
+            return {"report": report, "htmlPath": str(html_file)}
+
+        def on_success(payload: dict[str, Any]) -> None:
+            report = payload["report"]
+            html_path = str(payload.get("htmlPath") or "")
+            self._last_portfolio_html_path = html_path
+            self._portfolio_output = json.dumps(report, ensure_ascii=False, indent=2)
+            self.portfolioChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit("Portfolio assessment completed")
+
+        self._submit(path, "portfolio_assess", False, task, on_success)
+
+    @Slot("QVariantMap")
+    def generatePortfolioResume(self, values: dict[str, Any]) -> None:
+        path = self._require_portfolio()
+        if path is None:
+            return
+        person = self._optional_text(values.get("person"))
+        if not person:
+            self._error_message = "Enter a person name or email for portfolio resume"
+            self.errorChanged.emit()
+            return
+        target_role = self._optional_text(values.get("targetRole")) or ""
+        language = self._optional_text(values.get("language")) or resolve_effective_ui_language(
+            self._ui_language
+        )
+        style = self._optional_text(values.get("style")) or "star"
+        open_html = bool(values.get("openHtml", False))
+
+        def task(reporter: ProgressReporter, token: CancellationToken) -> dict[str, Any]:
+            envelope = self._facade.portfolio_resume(
+                path,
+                person_selector=person,
+                target_role=target_role,
+                language=language,
+                style=style,
+                progress=reporter,
+                cancellation=token,
+            )
+            report = envelope.get("report", envelope)
+            markdown = render_portfolio_resume_markdown(report)
+            reports_dir = path / ".gca-portfolio" / "reports"
+            reports_dir.mkdir(parents=True, exist_ok=True)
+            html_file = reports_dir / "gui-portfolio-resume.html"
+            html_file.write_text(
+                render_html_report(report, language=language),
+                encoding="utf-8",
+                newline="\n",
+            )
+            return {"report": report, "markdown": markdown, "htmlPath": str(html_file)}
+
+        def on_success(payload: dict[str, Any]) -> None:
+            html_path = str(payload.get("htmlPath") or "")
+            self._last_portfolio_html_path = html_path
+            self._portfolio_output = str(payload.get("markdown") or "")
+            self.portfolioChanged.emit()
+            if open_html and html_path:
+                webbrowser.open(Path(html_path).resolve().as_uri())
+            self.notification.emit("Portfolio resume generated")
+
+        self._submit(path, "portfolio_resume", False, task, on_success)
+
+    @Slot("QVariantMap")
+    def verifyPortfolio(self, values: dict[str, Any]) -> None:
+        path = self._require_portfolio()
+        if path is None:
+            return
+        run_id = self._optional_text(values.get("runId")) or "latest"
+        resume_file = self._optional_text(values.get("resumeFile"))
+        resume_path = self._path_from_value(resume_file) if resume_file else None
+
+        def on_success(result: dict[str, Any]) -> None:
+            self._portfolio_output = json.dumps(result, ensure_ascii=False, indent=2)
+            self.portfolioChanged.emit()
+            status_word = "passed" if result.get("ok") else "found issues"
+            self.notification.emit(f"Portfolio verification {status_word}")
+
+        self._submit(
+            path,
+            "portfolio_verify",
+            False,
+            lambda reporter, token: self._facade.portfolio_verify(
+                path,
+                run_id=run_id,
+                resume_markdown_path=resume_path,
+            ),
+            on_success,
+        )
+
+    def _require_portfolio(self) -> Path | None:
+        if not self._portfolio_path:
+            self._error_message = "Open a portfolio directory containing portfolio.yml first"
+            self._error_detail = ""
+            self.errorChanged.emit()
+            return None
+        return Path(self._portfolio_path)
+
+    @Slot(str)
     def cancelTask(self, task_id: str = "") -> None:
         target = task_id or next(iter(self._active_tasks), "")
         if target and self._runner.cancel(target):
@@ -1213,55 +1491,16 @@ class GuiController(QObject):
 
     @staticmethod
     def _optional_text(value: Any) -> str | None:
-        text = str(value or "").strip()
-        return text or None
+        return optional_text(value)
 
     @staticmethod
     def _split_values(value: str) -> tuple[str, ...]:
-        return tuple(item.strip() for item in value.split(",") if item.strip())
+        return split_values(value)
 
     @staticmethod
     def _flatten_work_items(report: dict[str, Any]) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = []
-        for item in report.get("contributionItems", []):
-            row = dict(item)
-            assessment = row.get("assessment", {})
-            if isinstance(assessment, dict):
-                row.setdefault("completion", assessment.get("completion", ""))
-                row.setdefault("size", assessment.get("size", ""))
-                row.setdefault("difficulty", assessment.get("difficulty", ""))
-            rows.append(row)
-        for subject in report.get("subjects", []):
-            person = subject.get("person", {})
-            for assessment in subject.get("itemAssessments", []):
-                size = assessment.get("size", {})
-                difficulty = assessment.get("difficulty", {})
-                item_id = str(assessment.get("contributionItemId", ""))
-                rows.append(
-                    {
-                        "id": item_id,
-                        "title": item_id,
-                        "person": person.get("name", ""),
-                        "completion": assessment.get("completionBucket", ""),
-                        "size": size.get("band", "") if isinstance(size, dict) else size,
-                        "difficulty": (
-                            difficulty.get("level", "")
-                            if isinstance(difficulty, dict)
-                            else difficulty
-                        ),
-                        "evidenceIds": assessment.get("evidenceIds", []),
-                    }
-                )
-        return rows
+        return flatten_work_items(report)
 
     @staticmethod
     def _flatten_periods(report: dict[str, Any]) -> list[dict[str, Any]]:
-        rows = []
-        for index, period in enumerate(report.get("periods", []), start=1):
-            row = dict(period)
-            row["periodIndex"] = index
-            metrics = period.get("metrics", {})
-            if isinstance(metrics, dict):
-                row.update(metrics)
-            rows.append(row)
-        return rows
+        return flatten_periods(report)
