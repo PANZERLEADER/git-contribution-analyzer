@@ -147,13 +147,22 @@ gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
 
 # Line-by-line Anti-Hallucination Claim Audit (single repo or portfolio)
 gca audit . --file resume.md --open
-gca audit . --file resume.md --strict --json
-gca audit . --text "- Reduced latency by 45% [EV-001]"
+gca audit . --file resume.md --suggest --strict --json
+gca audit . --text "- Reduced latency by 45% [EV-001]" --suggest
 
-# Observation-only Collaboration Trailers (Co-authored-by / AI) & Bus Factor Silos
+# Verified Outcomes template, batch Markdown/YAML import, and offline Forge JSON snapshot import
+gca outcome init .
+gca outcome import . --file notes.md --verified-by tech-lead
+gca outcome import-forge . --file github-prs.json
+
+# Observation-only Collaboration Trailers (Co-authored-by / AI), Bus Factor Silos & 14d Churn
 gca insights . --format markdown
 gca insights . --since 2026-01-01 --format html --open
 gca insights . --json
+
+# Read-only MCP 2.0 server (stdio default, or loopback-only Streamable HTTP)
+gca serve --mcp --workspace .
+gca serve --mcp --transport http --host 127.0.0.1 --port 8765 --workspace .
 ```
 
 `insights` computes deterministic `collaboration-signals-v1` (explicit `Co-authored-by` /
@@ -180,7 +189,8 @@ gca providers list <repo> --json
 gca providers test <repo> --json
 ```
 
-Built-ins: `mock`, `openai-compatible`, `anthropic`, `ollama`, `codex-cli` and `claude-cli`.
+Built-ins: `mock`, `openai-compatible`, `anthropic`, `gemini`, `ollama`, `codex-cli`, `claude-cli`,
+and `gemini-cli`.
 Credentials are resolved from environment variables and are never written to `.gca/config.yml`.
 
 ## Exit Codes

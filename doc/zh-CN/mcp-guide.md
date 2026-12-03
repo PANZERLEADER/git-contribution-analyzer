@@ -2,8 +2,9 @@
 
 [中文文档索引](README.md) | [English](../guides/mcp-guide.md)
 
-GCA `1.1.0` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP 2.0)** `stdio` 服务端
-（`gca serve --mcp`），全部工具均输出 MCP `2025-03-26` 标准只读 `annotations`（`readOnlyHint: true`），
+GCA `1.2.0` 内置纯 Python 标准库实现的只读 **Model Context Protocol (MCP 2.0)** `stdio` 与本地回环
+Streamable HTTP 服务端（`gca serve --mcp [--transport http --host 127.0.0.1 --port 8765]`），全部工具均输出
+MCP `2025-03-26` 标准只读 `annotations`（`readOnlyHint: true`），
 零新增第三方依赖，可直接接入 **Antigravity**、**Claude Code**、**OpenAI Codex**、**Cursor**、
 **VS Code**、**Windsurf**、**Cline**、**Zed** 与 **Gemini CLI**，让 AI 编程助手在写日报、周报、
 晋升材料和简历时直接调用确定性本地证据并自动拦截幻觉引用。

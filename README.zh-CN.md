@@ -8,11 +8,11 @@
 
 [English](README.md) | [在线交互式 HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [安装指南](doc/zh-CN/installation.md) | [MCP 2.0 指南](doc/zh-CN/mcp-guide.md) | [开源发版 Action](doc/zh-CN/github-actions-spotlight.md) | [版本发布](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 1.1.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
+![GCA 1.2.0 架构与核心能力总览](doc/assets/gca-overview-card.svg)
 
 **归开发者自己所有的本地 Git 记忆引擎与防幻觉只读 MCP Server** —— 绝不做管理层代码量监工大盘或提交排行榜。GCA 将可重复验证的 Git 确定性事实（`LANDED`/`RELEASED` vs `AUTHORED_ONLY`/`REVERTED`）与可选的大模型表达严格隔离，让你的周报、可公开分享的反水分工程画像卡片、年度 Brag 成果簿、简历与开源发版说明 100% 有据可查。
 
-GCA **1.1.0** 在 `1.0.0` Production/Stable 基础上进一步带来原生 Git 异构仓库边界加固（安全跳过非 commit 标签、自定义远端发现与浅克隆诊断）、带 `2025-03-26` 只读 `annotations` 的 **13 工具 MCP 2.0** 与 **9 客户端 `install-agent`**、`gca-gui` 桌面端 **多仓 Portfolio 工作台与原生中英文实时切换**，以及零迁移、纯观察的 **协同署名轨迹与 Bus Factor 知识孤岛引擎（`gca insights`）**：
+GCA **1.2.0** 功能完备长期稳定版整合了原生 Git 异构仓库边界加固、支持 `stdio` 与本地回环 HTTP 传输的 **13 工具只读 MCP 2.0** 及 **9 客户端 `install-agent`**、`gca-gui` **多仓 Portfolio 工作台与原生中英文实时切换**、**8 大内置 LLM Provider**（新增原生 `gemini` 与 `gemini-cli`）、成果批量与离线 Forge 快照导入（`gca outcome init|import|import-forge`）、防幻觉合规修订草稿（`gca audit --suggest`），以及零迁移、纯观察的 **协同轨迹、Bus Factor 与 14 天短期返工率洞察（`gca insights`）**：
 
 - **10 秒零摩擦首跑（`gca recap --open`）**：在任意 Git 仓库内零配置执行 —— 自动读本地 `git config user.email`、自动增量索引 `.gca/`，严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY`，一键打开零外链交互式 HTML。
 - **反水分工程画像卡片（`gca wrapped` & `gca portfolio wrapped`）**：一键生成 `1200×630` 零外链 SVG 卡片（`dark`/`light` 双主题）、交互式 HTML 与 Markdown，展示真实月度交付节奏与高复杂度攻关（显式剔除未合入/回滚水分）；提供 `--privacy strict` 严格匿名模式，闭源/大厂内网工程师也能零顾虑公开分享。
@@ -30,7 +30,7 @@ GCA **1.1.0** 在 `1.0.0` Production/Stable 基础上进一步带来原生 Git �
 
 ## 为什么选 GCA，而不是直接把 `git log` 丢给大模型？
 
-| 维度 | 直接用大模型读 `git log` | GCA (`1.1.0`) |
+| 维度 | 直接用大模型读 `git log` | GCA (`1.2.0`) |
 |---|---|---|
 | 已交付 vs 未合并分支 | 容易混为一谈 | 严格区分 `LANDED+RELEASED` 与 `AUTHORED_ONLY` |
 | 回滚提交与合并噪音 | 易误算为已上线成果 | `REVERTED` 归入返工隔离；Patch-ID 自动去重 |
@@ -373,6 +373,7 @@ delivery 的 dense ranking；只有提供 `--ranking-config` YAML 时才生成 c
 - [LLM Provider 指南](doc/zh-CN/provider-guide.md)
 - [黄金数据集](doc/zh-CN/golden-dataset.md)
 - [开源项目 Spotlight GitHub Actions 模板](doc/zh-CN/github-actions-spotlight.md)
+- [1.2.0 发布说明](doc/zh-CN/release-1.2.0.md)
 - [1.1.0 发布说明](doc/zh-CN/release-1.1.0.md)
 - [1.0.0 发布说明](doc/zh-CN/release-1.0.0.md)
 - [0.9.1 发布说明](doc/zh-CN/release-0.9.1.md)

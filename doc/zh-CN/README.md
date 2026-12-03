@@ -2,7 +2,7 @@
 
 [返回中文 README](../../README.zh-CN.md) | [English documentation](../../README.md)
 
-本目录提供 GCA 1.1.0 核心用户文档的简体中文版本。英文文档仍是原始技术契约；中文文档与其
+本目录提供 GCA 1.2.0 核心用户文档的简体中文版本。英文文档仍是原始技术契约；中文文档与其
 保持相同的 CLI、配置键、状态枚举、Schema 和安全边界。
 
 ## 快速入口
@@ -17,6 +17,7 @@
 - [privacy.md](privacy.md)：本地数据、LLM 上下文、报告分享和保留策略。
 - [provider-guide.md](provider-guide.md)：HTTP、Ollama、Codex CLI、Claude CLI 配置。
 - [golden-dataset.md](golden-dataset.md)：确定性规则和双轨 E2E 的黄金仓库契约。
+- [release-1.2.0.md](release-1.2.0.md)：1.2.0 功能完备长期稳定收官版（14 天代码返工观察 `churn-signals-v1`、`gemini`/`gemini-cli` Provider、本地回环 HTTP MCP、成果批量与离线 Forge 快照导入、Audit 合规修订建议与全仓模块化收官）
 - [release-1.1.0.md](release-1.1.0.md)：1.1.0 合并演进版（原生 Git 边界加固、MCP 2.0 注解与 13 工具 / 9 客户端安装器、核心模块化重构、`gca-gui` 多仓工作台与原生中文界面、以及协同轨迹与 Bus Factor 知识孤岛观察引擎）
 - [release-1.0.0.md](release-1.0.0.md)：1.0.0 Production/Stable 正式版（纯原生 Git 索引与 SQLite 瘦身、12 工具 MCP 2.0、GUI 全能力齐平与 1.x 稳定契约）。
 - [release-0.9.1.md](release-0.9.1.md)：0.9.1 GitHub Marketplace `action.yml` 描述长度校验修复与生态元数据同步。

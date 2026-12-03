@@ -2,8 +2,9 @@
 
 [简体中文](../zh-CN/mcp-guide.md)
 
-GCA `1.1.0` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
-server (`gca serve --mcp`) with standard MCP `2025-03-26` tool `annotations` (`readOnlyHint: true`)
+GCA `1.2.0` ships a zero-extra-dependency, read-only **Model Context Protocol (MCP 2.0)** `stdio`
+and loopback Streamable HTTP server (`gca serve --mcp [--transport http --host 127.0.0.1 --port 8765]`)
+with standard MCP `2025-03-26` tool `annotations` (`readOnlyHint: true`)
 so AI coding agents (**Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **VS Code**,
 **Windsurf**, **Cline**, **Zed**, and **Gemini CLI**) can query deterministic Git contribution
 evidence and verify `<repoKey>:EV-xxx` citations locally without hallucinating metrics or reading

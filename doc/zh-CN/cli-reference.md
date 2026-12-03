@@ -139,15 +139,24 @@ gca spotlight . --format markdown
 gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --format svg --output spotlight.svg
 gca spotlight . --since-tag v0.8.0 --until-tag v0.8.1 --open
 
-# 简历/周报防幻觉逐条审计（自动兼容单仓与多仓 Portfolio，--strict 模式在拦截项 > 0 时返回退出码 7）
+# 简历/周报防幻觉逐条审计（--suggest 输出合规改写建议草稿，--strict 在拦截项 > 0 时返回退出码 7）
 gca audit . --file resume.md --open
-gca audit . --file resume.md --strict --json
-gca audit . --text "- 延迟降低 45% [EV-001]"
+gca audit . --file resume.md --suggest --strict --json
+gca audit . --text "- 延迟降低 45% [EV-001]" --suggest
 
-# 工程协作轨迹（Co-authored-by / AI 协同）与 Bus Factor 知识孤岛观察（纯观察、零迁移、零排名）
+# 核验成果簿模板、Markdown/YAML 批量导入与本地 Forge 快照离线导入（零联网）
+gca outcome init .
+gca outcome import . --file notes.md --verified-by tech-lead
+gca outcome import-forge . --file github-prs.json
+
+# 工程协作轨迹（Co-authored-by / AI）、Bus Factor 知识孤岛与 14 天短期返工率观察
 gca insights . --format markdown
 gca insights . --since 2026-01-01 --format html --open
 gca insights . --json
+
+# 只读 MCP 2.0 服务端（默认 stdio，可选仅限本机回环的 Streamable HTTP 传输）
+gca serve --mcp --workspace .
+gca serve --mcp --transport http --host 127.0.0.1 --port 8765 --workspace .
 ```
 
 `insights` 基于既有 SQLite 索引零迁移计算纯确定性 `collaboration-signals-v1`（解析显式
@@ -170,8 +179,8 @@ gca providers list <repo> --json
 gca providers test <repo> --json
 ```
 
-内置 Provider：`mock`、`openai-compatible`、`anthropic`、`ollama`、`codex-cli`、
-`claude-cli`。凭据从环境变量解析，永远不会写入 `.gca/config.yml`。
+内置 Provider：`mock`、`openai-compatible`、`anthropic`、`gemini`、`ollama`、`codex-cli`、
+`claude-cli` 与 `gemini-cli`。凭据从环境变量解析，永远不会写入 `.gca/config.yml`。
 
 ## 退出码
 

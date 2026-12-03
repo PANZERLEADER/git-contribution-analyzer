@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-03
+
+- Complete deterministic observation-only engineering insights with **short-term code churn &
+  delivery stability (`churn-signals-v1`)** and versioned `schemas/insights/v2.json` (preserving
+  `schemas/insights/v1.json` backward compatibility): computes 14-day path rework ratios, stable
+  delivery ratios, and hot churn paths directly from existing SQLite indexes with zero migrations.
+- Complete the built-in LLM Provider suite (8 providers) by adding native **Google Gemini**
+  (`gemini` REST API passing keys strictly via `x-goog-api-key` headers) and isolated
+  **`gemini-cli`** command provider.
+- Add optional pure-stdlib **local loopback Streamable HTTP transport** for the read-only MCP 2.0
+  server (`gca serve --mcp --transport http --host 127.0.0.1 --port 8765`), enforcing loopback-only
+  binds (`127.0.0.1`/`localhost`/`::1`) and sharing the same workspace sandbox and 13 annotated
+  read-only tools.
+- Close the daily workflow loop with **batch outcome management & offline Forge snapshot import**
+  (`gca outcome init`, `gca outcome import` for Markdown/YAML, and `gca outcome import-forge` for
+  locally exported GitHub/GitLab PR Review & Release JSON with zero network calls) plus
+  deterministic **Claim Audit compliant revision suggestions** (`gca audit --suggest` and MCP
+  `gca_audit_claims(includeSuggestions=true)`, preserving `schemas/audit/v1.json` compatibility).
+- Finish core codebase modularization across the remaining largest modules (`GuiController`,
+  `cli/experience_commands.py`, `cli/app.py`, `sqlite/structural_baseline.py`, and
+  `adapters/mcp/tools.py`), eliminating all 1,000+ line monoliths while maintaining 100% public API
+  and CLI compatibility.
+
 ## 1.1.0 - 2026-12-03
 
 - Harden `NativeGitHistory` against heterogeneous real-world repositories: safely skip non-commit

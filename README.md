@@ -8,7 +8,7 @@
 
 [简体中文](README.zh-CN.md) | [Live Interactive HTML Demo](https://panzerleader.github.io/git-contribution-analyzer/) | [Installation](doc/guides/installation.md) | [MCP 2.0 Guide](doc/guides/mcp-guide.md) | [Release Spotlight Action](doc/guides/github-actions-spotlight.md) | [Releases](https://github.com/PANZERLEADER/git-contribution-analyzer/releases)
 
-![GCA 1.1.0 Overview](doc/assets/gca-overview-card.svg)
+![GCA 1.2.0 Overview](doc/assets/gca-overview-card.svg)
 
 **Developer-owned, local-first Git memory engine and read-only anti-hallucination MCP server** —
 never a manager surveillance dashboard or commit/LOC leaderboard. GCA separates verifiable Git
@@ -16,12 +16,13 @@ repository facts (`LANDED` / `RELEASED` vs `AUTHORED_ONLY` / `REVERTED`) from op
 so your weekly updates, shareable Engineering Wrapped cards, Brag Documents, resumes, and
 open-source release notes stay 100% evidence-backed.
 
-The **1.1.0** release builds on the `1.0.0` Production/Stable foundation with hardened native Git
-indexing (safe non-commit tag skipping, custom remote discovery, shallow-clone diagnostics), **13
-read-only MCP 2.0 tools** with standard `2025-03-26` `annotations` and a **9-client
-`install-agent`**, desktop **Multi-Repository Portfolio Workbench + live Chinese/English UI** in
-`gca-gui`, and zero-migration observation-only **Collaboration & Bus Factor Insights
-(`gca insights`)**:
+The **1.2.0** feature-complete milestone delivers hardened native Git indexing, **13 read-only MCP
+2.0 tools** over `stdio` or loopback Streamable HTTP with `2025-03-26` `annotations` and a
+**9-client `install-agent`**, desktop **Multi-Repository Portfolio Workbench + live
+Chinese/English UI**, **8 built-in LLM providers** (including native `gemini` & `gemini-cli`),
+batch & offline Forge snapshot outcomes (`gca outcome init|import|import-forge`), compliant Claim
+Audit revision suggestions (`gca audit --suggest`), and zero-migration observation-only
+**Collaboration, Bus Factor & 14-day Churn Insights (`gca insights`)**:
 
 - **10-Second Zero-Friction Recaps (`gca recap --open`)**: Run in any Git repo with zero setup —
   auto-detects local `git config user.email`, auto-indexes `.gca/`, separates `LANDED+RELEASED`
@@ -54,7 +55,7 @@ read-only MCP 2.0 tools** with standard `2025-03-26` `annotations` and a **9-cli
 
 ## Why GCA vs. Asking an LLM Directly Over `git log`?
 
-| Capability | Raw LLM over `git log` | GCA (`1.1.0`) |
+| Capability | Raw LLM over `git log` | GCA (`1.2.0`) |
 |---|---|---|
 | Delivered vs. unmerged branches | Often conflated | Strictly separates `LANDED+RELEASED` vs `AUTHORED_ONLY` |
 | Reverted commits & merge noise | Counted as shipped work | `REVERTED` isolated into rework; patch-ID deduplication |
@@ -442,6 +443,7 @@ remains readable during 1.x but is deprecated; new integrations should use `gca 
 - [Structural calibration decision](doc/reports/structural-calibration-report.md)
 - [Open-source spotlight GitHub Action guide](doc/guides/github-actions-spotlight.md)
 - [MCP Registry listing metadata](doc/guides/mcp-registry-listing.md)
+- [1.2.0 release](doc/releases/1.2.0.md)
 - [1.1.0 release](doc/releases/1.1.0.md)
 - [1.0.0 release](doc/releases/1.0.0.md)
 - [0.9.1 release](doc/releases/0.9.1.md)
