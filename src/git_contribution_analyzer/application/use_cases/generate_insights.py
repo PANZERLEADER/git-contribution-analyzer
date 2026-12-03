@@ -107,6 +107,7 @@ def _load_insights_commits(
                     is_merge=bool(row[2]),
                     delivery_status=str(row[5]),
                     paths=tuple(paths_by_hash.get(str(row[0]), ())),
+                    authored_at=row[3] if isinstance(row[3], datetime) else None,
                 )
                 for row in commit_rows
             )

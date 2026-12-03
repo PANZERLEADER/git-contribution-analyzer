@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 COLLABORATION_RULE_VERSION = "collaboration-signals-v1"
 OWNERSHIP_RULE_VERSION = "ownership-signals-v1"
+CHURN_RULE_VERSION = "churn-signals-v1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +19,7 @@ class InsightsCommitInput:
     is_merge: bool
     delivery_status: str
     paths: tuple[str, ...]
+    authored_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,8 +99,48 @@ class OwnershipSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class ChurnFileObservation:
+    """单文件短期返工热点观察(同一路径在短期窗口内反复被修改)."""
+
+    path: str
+    total_touches: int
+    short_term_churn_touches: int
+    churn_ratio: float
+
+    def to_schema_dict(self) -> dict[str, Any]:
+        return {
+            "path": self.path,
+            "totalTouches": self.total_touches,
+            "shortTermChurnTouches": self.short_term_churn_touches,
+            "churnRatio": self.churn_ratio,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ChurnSummary:
+    """短期代码返工与稳定交付率观察(observation-only, 绝不影响工作量/难度)."""
+
+    churn_window_days: int
+    evaluated_file_touches: int
+    short_term_churn_touches: int
+    churn_ratio: float
+    stable_delivery_ratio: float
+    hot_churn_paths: tuple[ChurnFileObservation, ...]
+
+    def to_schema_dict(self) -> dict[str, Any]:
+        return {
+            "churnWindowDays": self.churn_window_days,
+            "evaluatedFileTouches": self.evaluated_file_touches,
+            "shortTermChurnTouches": self.short_term_churn_touches,
+            "churnRatio": self.churn_ratio,
+            "stableDeliveryRatio": self.stable_delivery_ratio,
+            "hotChurnPaths": [item.to_schema_dict() for item in self.hot_churn_paths],
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class RepositoryInsightsReport:
-    """仓库协同轨迹与知识分布观察报告(observation-only, 零排名)."""
+    """仓库协同轨迹、知识分布与短期返工观察报告(observation-only, 零排名)."""
 
     repository_name: str
     language: str
@@ -105,16 +148,18 @@ class RepositoryInsightsReport:
     until: str | None
     collaboration: CollaborationSummary
     ownership: OwnershipSummary
+    churn: ChurnSummary
     gaps: tuple[str, ...]
     disclaimers: tuple[str, ...]
 
     def to_schema_dict(self) -> dict[str, Any]:
         return {
-            "schemaVersion": "1.0",
+            "schemaVersion": "2.0",
             "reportType": "REPOSITORY_INSIGHTS",
             "ruleVersions": {
                 "collaboration": COLLABORATION_RULE_VERSION,
                 "ownership": OWNERSHIP_RULE_VERSION,
+                "churn": CHURN_RULE_VERSION,
             },
             "observationOnly": True,
             "automaticDifficultyPromotion": False,
@@ -126,6 +171,7 @@ class RepositoryInsightsReport:
             },
             "collaboration": self.collaboration.to_schema_dict(),
             "ownership": self.ownership.to_schema_dict(),
+            "churn": self.churn.to_schema_dict(),
             "gaps": list(self.gaps),
             "disclaimers": list(self.disclaimers),
         }

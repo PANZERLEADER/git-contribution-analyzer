@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gca.local/schemas/insights/v2.json",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "reportType",
+    "ruleVersions",
+    "observationOnly",
+    "automaticDifficultyPromotion",
+    "repositoryName",
+    "language",
+    "window",
+    "collaboration",
+    "ownership",
+    "churn",
+    "gaps",
+    "disclaimers"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "2.0" },
+    "reportType": { "const": "REPOSITORY_INSIGHTS" },
+    "ruleVersions": {
+      "type": "object",
+      "required": ["collaboration", "ownership", "churn"],
+      "properties": {
+        "collaboration": { "const": "collaboration-signals-v1" },
+        "ownership": { "const": "ownership-signals-v1" },
+        "churn": { "const": "churn-signals-v1" }
+      },
+      "additionalProperties": false
+    },
+    "observationOnly": { "const": true },
+    "automaticDifficultyPromotion": { "const": false },
+    "repositoryName": { "type": "string", "minLength": 1 },
+    "language": { "type": "string", "minLength": 2 },
+    "window": {
+      "type": "object",
+      "required": ["since", "until"],
+      "properties": {
+        "since": { "type": ["string", "null"] },
+        "until": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "collaboration": {
+      "type": "object",
+      "required": [
+        "evaluatedLandedCommits",
+        "coauthoredCommits",
+        "coauthoredRatio",
+        "aiAssistedCommits",
+        "aiAssistedRatio",
+        "humanCoauthoredCommits",
+        "reviewedByCommits",
+        "signedOffCommits",
+        "aiTools",
+        "distinctHumanCoauthors"
+      ],
+      "properties": {
+        "evaluatedLandedCommits": { "type": "integer", "minimum": 0 },
+        "coauthoredCommits": { "type": "integer", "minimum": 0 },
+        "coauthoredRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "aiAssistedCommits": { "type": "integer", "minimum": 0 },
+        "aiAssistedRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "humanCoauthoredCommits": { "type": "integer", "minimum": 0 },
+        "reviewedByCommits": { "type": "integer", "minimum": 0 },
+        "signedOffCommits": { "type": "integer", "minimum": 0 },
+        "aiTools": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "distinctHumanCoauthors": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "ownership": {
+      "type": "object",
+      "required": [
+        "repositoryBusFactor",
+        "distinctContributors",
+        "totalModules",
+        "knowledgeSiloModules",
+        "siloRatio",
+        "modules"
+      ],
+      "properties": {
+        "repositoryBusFactor": { "type": "integer", "minimum": 0 },
+        "distinctContributors": { "type": "integer", "minimum": 0 },
+        "totalModules": { "type": "integer", "minimum": 0 },
+        "knowledgeSiloModules": { "type": "integer", "minimum": 0 },
+        "siloRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "module",
+              "landedCommits",
+              "distinctContributors",
+              "busFactor",
+              "topShareRatio",
+              "isKnowledgeSilo",
+              "riskLevel"
+            ],
+            "properties": {
+              "module": { "type": "string", "minLength": 1 },
+              "landedCommits": { "type": "integer", "minimum": 0 },
+              "distinctContributors": { "type": "integer", "minimum": 0 },
+              "busFactor": { "type": "integer", "minimum": 0 },
+              "topShareRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+              "isKnowledgeSilo": { "type": "boolean" },
+              "riskLevel": { "enum": ["LOW", "MODERATE", "HIGH"] }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "churn": {
+      "type": "object",
+      "required": [
+        "churnWindowDays",
+        "evaluatedFileTouches",
+        "shortTermChurnTouches",
+        "churnRatio",
+        "stableDeliveryRatio",
+        "hotChurnPaths"
+      ],
+      "properties": {
+        "churnWindowDays": { "type": "integer", "minimum": 1 },
+        "evaluatedFileTouches": { "type": "integer", "minimum": 0 },
+        "shortTermChurnTouches": { "type": "integer", "minimum": 0 },
+        "churnRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "stableDeliveryRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hotChurnPaths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "totalTouches",
+              "shortTermChurnTouches",
+              "churnRatio"
+            ],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "totalTouches": { "type": "integer", "minimum": 1 },
+              "shortTermChurnTouches": { "type": "integer", "minimum": 1 },
+              "churnRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "gaps": { "type": "array", "items": { "type": "string" } },
+    "disclaimers": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

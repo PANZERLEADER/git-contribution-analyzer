@@ -9,6 +9,8 @@ from pathlib import Path
 from git_contribution_analyzer.adapters.llm.anthropic import AnthropicProvider
 from git_contribution_analyzer.adapters.llm.claude_cli import ClaudeCliProvider
 from git_contribution_analyzer.adapters.llm.codex_cli import CodexCliProvider
+from git_contribution_analyzer.adapters.llm.gemini import GeminiProvider
+from git_contribution_analyzer.adapters.llm.gemini_cli import GeminiCliProvider
 from git_contribution_analyzer.adapters.llm.mock import MockLlmProvider
 from git_contribution_analyzer.adapters.llm.ollama import OllamaProvider
 from git_contribution_analyzer.adapters.llm.openai_compatible import (
@@ -31,9 +33,11 @@ PROVIDERS = (
     ProviderDescriptor("mock", True, False, "local"),
     ProviderDescriptor("openai-compatible", False, True, "https://api.openai.com/v1"),
     ProviderDescriptor("anthropic", False, True, "https://api.anthropic.com"),
+    ProviderDescriptor("gemini", False, True, "https://generativelanguage.googleapis.com"),
     ProviderDescriptor("ollama", True, False, "http://127.0.0.1:11434"),
     ProviderDescriptor("codex-cli", True, False, "local-command"),
     ProviderDescriptor("claude-cli", True, False, "local-command"),
+    ProviderDescriptor("gemini-cli", True, False, "local-command"),
 )
 
 
@@ -68,15 +72,27 @@ def build_provider(
             timeout_seconds=config.timeout_seconds,
             max_retries=config.max_retries,
         )
-    if provider_id in ("codex-cli", "claude-cli"):
-        executable_name = "codex" if provider_id == "codex-cli" else "claude"
+    if provider_id in ("codex-cli", "claude-cli", "gemini-cli"):
+        executable_map = {
+            "codex-cli": "codex",
+            "claude-cli": "claude",
+            "gemini-cli": "gemini",
+        }
+        executable_name = executable_map[provider_id]
         configured_executable = env.get("GCA_LLM_EXECUTABLE") or config.executable
         discovered_executable = shutil.which(executable_name) or executable_name
         executable = configured_executable or _prefer_native_command(
             provider_id, discovered_executable
         )
         command_model = "configured-default" if model == "deterministic" else model
-        provider_type = CodexCliProvider if provider_id == "codex-cli" else ClaudeCliProvider
+        provider_type_map: dict[
+            str, type[CodexCliProvider | ClaudeCliProvider | GeminiCliProvider]
+        ] = {
+            "codex-cli": CodexCliProvider,
+            "claude-cli": ClaudeCliProvider,
+            "gemini-cli": GeminiCliProvider,
+        }
+        provider_type = provider_type_map[provider_id]
         return provider_type(
             executable=executable,
             model=command_model,
@@ -90,6 +106,14 @@ def build_provider(
         )
     if provider_id == "anthropic":
         return AnthropicProvider(
+            model=model,
+            base_url=resolved_base_url,
+            api_key=api_key,
+            timeout_seconds=config.timeout_seconds,
+            max_retries=config.max_retries,
+        )
+    if provider_id == "gemini":
+        return GeminiProvider(
             model=model,
             base_url=resolved_base_url,
             api_key=api_key,

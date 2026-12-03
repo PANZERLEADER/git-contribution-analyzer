@@ -17,9 +17,11 @@ def test_should_list_all_builtin_providers() -> None:
         "mock",
         "openai-compatible",
         "anthropic",
+        "gemini",
         "ollama",
         "codex-cli",
         "claude-cli",
+        "gemini-cli",
     }
 
 

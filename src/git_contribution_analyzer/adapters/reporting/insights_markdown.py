@@ -136,6 +136,41 @@ def render_insights_markdown(report: dict[str, Any], *, language: str | None = N
             )
         lines.append("")
 
+    churn = report.get("churn") or {}
+    if churn:
+        lines.append(
+            "## 3. 代码短期返工与稳定交付率观察 (`churn-signals-v1`)"
+            if is_zh
+            else "## 3. Short-Term Code Churn & Stability (`churn-signals-v1`)"
+        )
+        lines.append("")
+        w_days = int(churn.get("churnWindowDays", 14))
+        touches = int(churn.get("evaluatedFileTouches", 0))
+        churn_touches = int(churn.get("shortTermChurnTouches", 0))
+        churn_pct = float(churn.get("churnRatio", 0.0)) * 100.0
+        stable_pct = float(churn.get("stableDeliveryRatio", 1.0)) * 100.0
+        if is_zh:
+            lines.append(
+                f"- 观察窗口: **{w_days} 天** · 文件改动总次数: **{touches}** · "
+                f"短期返工次数: **{churn_touches}** ({churn_pct:.1f}%) · "
+                f"稳定交付率: **{stable_pct:.1f}%**"
+            )
+        else:
+            lines.append(
+                f"- Window: **{w_days}d** · File touches: **{touches}** · "
+                f"Short-term churn touches: **{churn_touches}** ({churn_pct:.1f}%) · "
+                f"Stable delivery ratio: **{stable_pct:.1f}%**"
+            )
+        hot_paths = churn.get("hotChurnPaths") or []
+        if hot_paths:
+            lines.append("")
+            for item in hot_paths[:10]:
+                lines.append(
+                    f"- `{item['path']}`: {int(item['shortTermChurnTouches'])}/"
+                    f"{int(item['totalTouches'])} ({float(item['churnRatio']) * 100.0:.1f}%)"
+                )
+        lines.append("")
+
     gaps = report.get("gaps") or []
     if gaps:
         lines.append("## 观察局限 (Gaps)" if is_zh else "## Observation Gaps")

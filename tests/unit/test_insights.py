@@ -115,8 +115,12 @@ def test_compute_bus_factor_and_silo_rules() -> None:
         language="zh-CN",
     ).to_schema_dict()
 
-    schema = json.loads((ROOT / "schemas/insights/v1.json").read_text(encoding="utf-8"))
+    schema = json.loads((ROOT / "schemas/insights/v2.json").read_text(encoding="utf-8"))
     jsonschema.validate(instance=report, schema=schema)
+    assert (ROOT / "schemas/insights/v1.json").is_file()
+    assert report["schemaVersion"] == "2.0"
+    assert report["ruleVersions"]["churn"] == "churn-signals-v1"
+    assert report["churn"]["churnWindowDays"] == 14
 
     assert report["observationOnly"] is True
     assert report["automaticDifficultyPromotion"] is False
@@ -181,8 +185,12 @@ def test_insights_use_case_cli_html_and_mcp_tool(tmp_path: Path) -> None:
     index_repository(repo_path, full_rebuild=True)
 
     report = generate_insights(repo_path, language="zh-CN")
-    schema = json.loads((ROOT / "schemas/insights/v1.json").read_text(encoding="utf-8"))
+    schema = json.loads((ROOT / "schemas/insights/v2.json").read_text(encoding="utf-8"))
     jsonschema.validate(instance=report, schema=schema)
+    assert (ROOT / "schemas/insights/v1.json").is_file()
+    assert report["schemaVersion"] == "2.0"
+    assert report["ruleVersions"]["churn"] == "churn-signals-v1"
+    assert report["churn"]["churnWindowDays"] == 14
     assert report["collaboration"]["aiAssistedCommits"] == 1
     assert report["ownership"]["knowledgeSiloModules"] == 1
 

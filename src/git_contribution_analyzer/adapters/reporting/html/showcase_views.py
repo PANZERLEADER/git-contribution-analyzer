@@ -544,7 +544,10 @@ def _build_insights_body(
         "OBSERVATION ONLY",
         "collaboration-signals-v1",
         "ownership-signals-v1",
+        "churn-signals-v1",
     ]
+    churn = report.get("churn") or {}
+    stable_pct = float(churn.get("stableDeliveryRatio", 1.0)) * 100.0
     cards = [
         _KpiCard(
             "已落地提交" if is_zh else "Landed Commits",
@@ -569,6 +572,12 @@ def _build_insights_body(
             str(int(ownership.get("knowledgeSiloModules", 0))),
             f"{int(ownership.get('totalModules', 0))} " + ("模块" if is_zh else "modules"),
             tone="warn" if int(ownership.get("knowledgeSiloModules", 0)) > 0 else "good",
+        ),
+        _KpiCard(
+            "14天稳定交付率" if is_zh else "14d Stable Delivery",
+            f"{stable_pct:.1f}%",
+            f"Churn: {int(churn.get('shortTermChurnTouches', 0))}",
+            tone="warn" if stable_pct < 70.0 else "good",
         ),
     ]
 

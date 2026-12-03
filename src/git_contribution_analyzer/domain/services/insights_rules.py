@@ -3,8 +3,11 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta
 
 from git_contribution_analyzer.domain.models.insights import (
+    ChurnFileObservation,
+    ChurnSummary,
     CollaborationSummary,
     InsightsCommitInput,
     ModuleOwnershipObservation,
@@ -88,6 +91,59 @@ def compute_bus_factor(contributor_counts: Counter[str], *, coverage_threshold: 
     return count
 
 
+def compute_churn_summary(
+    eligible_commits: list[InsightsCommitInput],
+    *,
+    churn_window_days: int = 14,
+    max_hot_paths: int = 10,
+) -> ChurnSummary:
+    """按时间顺序统计同一路径在 churn_window_days 天内被重复改动的短期返工率(observation-only)."""
+    window = timedelta(days=max(1, churn_window_days))
+    touches_by_path: dict[str, list[datetime | None]] = defaultdict(list)
+    for commit in eligible_commits:
+        for raw_path in set(commit.paths):
+            normalized = raw_path.strip().replace("\\", "/")
+            if normalized:
+                touches_by_path[normalized].append(commit.authored_at)
+
+    total_touches = 0
+    churn_touches = 0
+    hot_observations: list[ChurnFileObservation] = []
+
+    for path, timestamps in touches_by_path.items():
+        count = len(timestamps)
+        total_touches += count
+        dated = sorted(ts for ts in timestamps if ts is not None)
+        path_churn = 0
+        for idx in range(1, len(dated)):
+            if dated[idx] - dated[idx - 1] <= window:
+                path_churn += 1
+        churn_touches += path_churn
+        if path_churn > 0:
+            hot_observations.append(
+                ChurnFileObservation(
+                    path=path,
+                    total_touches=count,
+                    short_term_churn_touches=path_churn,
+                    churn_ratio=round(path_churn / count, 4),
+                )
+            )
+
+    hot_observations.sort(
+        key=lambda item: (-item.short_term_churn_touches, -item.total_touches, item.path)
+    )
+    churn_ratio = round(churn_touches / total_touches, 4) if total_touches else 0.0
+    stable_ratio = round(1.0 - churn_ratio, 4) if total_touches else 1.0
+    return ChurnSummary(
+        churn_window_days=max(1, churn_window_days),
+        evaluated_file_touches=total_touches,
+        short_term_churn_touches=churn_touches,
+        churn_ratio=churn_ratio,
+        stable_delivery_ratio=stable_ratio,
+        hot_churn_paths=tuple(hot_observations[:max_hot_paths]),
+    )
+
+
 def compute_repository_insights(
     commits: tuple[InsightsCommitInput, ...],
     *,
@@ -97,6 +153,7 @@ def compute_repository_insights(
     until: str | None = None,
     extra_gaps: tuple[str, ...] = (),
     max_modules: int = 30,
+    churn_window_days: int = 14,
 ) -> RepositoryInsightsReport:
     """基于已落地非 merge 提交计算协同署名轨迹与 Bus Factor 知识孤岛观察(纯确定性)."""
     eligible = [
@@ -241,6 +298,8 @@ def compute_repository_insights(
         )
     )
 
+    churn = compute_churn_summary(eligible, churn_window_days=churn_window_days)
+
     return RepositoryInsightsReport(
         repository_name=repository_name,
         language=language,
@@ -248,6 +307,7 @@ def compute_repository_insights(
         until=until,
         collaboration=collaboration,
         ownership=ownership,
+        churn=churn,
         gaps=tuple(gaps),
         disclaimers=disclaimers,
     )
