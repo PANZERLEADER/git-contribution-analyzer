@@ -108,10 +108,11 @@ def test_mcp_protocol_handshake_and_error_codes(tmp_path: Path) -> None:
     pong = handler.handle_message({"jsonrpc": "2.0", "id": 3, "method": "ping"})
     assert pong == {"jsonrpc": "2.0", "id": 3, "result": {}}
 
-    # tools/list exposes all 12 read-only tools
+    # tools/list exposes all 12 read-only tools with MCP 2025-03-26 read-only annotations
     listed = handler.handle_message({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
     assert listed is not None
-    tool_names = [tool["name"] for tool in listed["result"]["tools"]]
+    tools_payload = listed["result"]["tools"]
+    tool_names = [tool["name"] for tool in tools_payload]
     assert tool_names == [
         "gca_workspace_overview",
         "gca_portfolio_status",
@@ -125,7 +126,15 @@ def test_mcp_protocol_handshake_and_error_codes(tmp_path: Path) -> None:
         "gca_generate_brag",
         "gca_generate_wrapped",
         "gca_generate_spotlight",
+        "gca_get_insights",
     ]
+    for tool in tools_payload:
+        assert tool["annotations"] == {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        }
 
     # Unknown method / unknown tool / invalid arguments
     unk_method = handler.handle_message({"jsonrpc": "2.0", "id": 5, "method": "gca/unknown_method"})
@@ -310,6 +319,43 @@ def test_install_agent_dry_run_and_apply_for_json_and_toml(tmp_path: Path) -> No
         "serve",
         "--mcp",
     ]
+
+    # 2b. Extended client schemas: VS Code, Zed, Windsurf, Cline, Gemini CLI
+    vscode_cfg = tmp_path / "vscode" / "mcp.json"
+    install_agent_mcp_config(
+        target="vscode",
+        workspaces=(ws,),
+        config_path=vscode_cfg,
+        apply=True,
+    )
+    vscode_parsed = json.loads(vscode_cfg.read_text(encoding="utf-8"))
+    assert vscode_parsed["servers"]["gca"]["type"] == "stdio"
+    assert vscode_parsed["servers"]["gca"]["command"] == "gca"
+
+    zed_cfg = tmp_path / "zed" / "settings.json"
+    zed_cfg.parent.mkdir(parents=True, exist_ok=True)
+    zed_cfg.write_text(json.dumps({"theme": "One Dark"}), encoding="utf-8")
+    install_agent_mcp_config(
+        target="zed",
+        workspaces=(ws,),
+        config_path=zed_cfg,
+        apply=True,
+    )
+    zed_parsed = json.loads(zed_cfg.read_text(encoding="utf-8"))
+    assert zed_parsed["theme"] == "One Dark"
+    assert zed_parsed["context_servers"]["gca"]["command"]["path"] == "gca"
+
+    for extra_target in ("windsurf", "cline", "gemini-cli"):
+        extra_cfg = tmp_path / f"{extra_target}.json"
+        res = install_agent_mcp_config(
+            target=extra_target,
+            workspaces=(ws,),
+            config_path=extra_cfg,
+            apply=True,
+        )
+        assert res.applied is True
+        extra_parsed = json.loads(extra_cfg.read_text(encoding="utf-8"))
+        assert extra_parsed["mcpServers"]["gca"]["command"] == "gca"
 
     # 3. CLI install-agent & serve validation
     res_dry = runner.invoke(

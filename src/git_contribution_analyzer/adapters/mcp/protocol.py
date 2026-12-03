@@ -20,18 +20,33 @@ PromptHandler = Callable[[dict[str, str]], list[dict[str, Any]]]
 ResourceHandler = Callable[[], str]
 
 
+DEFAULT_READONLY_TOOL_ANNOTATIONS: dict[str, Any] = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+
+
 @dataclass(frozen=True, slots=True)
 class McpToolDefinition:
     name: str
     description: str
     input_schema: dict[str, Any]
     handler: ToolHandler
+    annotations: dict[str, Any] | None = None
 
     def to_mcp_dict(self) -> dict[str, Any]:
+        resolved_annotations = (
+            dict(self.annotations)
+            if self.annotations is not None
+            else dict(DEFAULT_READONLY_TOOL_ANNOTATIONS)
+        )
         return {
             "name": self.name,
             "description": self.description,
             "inputSchema": self.input_schema,
+            "annotations": resolved_annotations,
         }
 
 

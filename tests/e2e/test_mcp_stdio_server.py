@@ -96,7 +96,8 @@ def test_mcp_stdio_server_subprocess_all_six_tools(tmp_path: Path) -> None:
 
         tools_res = _rpc_call(proc, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = {tool["name"] for tool in tools_res["result"]["tools"]}
-        assert len(names) == 12
+        assert len(names) == 13
+        assert "gca_get_insights" in names
         assert {
             "gca_workspace_overview",
             "gca_portfolio_status",
